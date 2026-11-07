@@ -20,5 +20,7 @@ Each milestone is built and reviewed before the next one starts.
 - [x] **3. Items CRUD** — create, edit, and delete practice items
 - [ ] **4. Weekly routine** — assign items to days of the week
 - [ ] **5. BPM updates + history chart** — log BPM changes and chart progress
-- [ ] **6. Polish / PWA** — UX polish, installable PWA
-- [ ] **7. Deploy** — move to Postgres and deploy
+- [ ] **6. Tablature** — write tab per item in alphaTex; render it with alphaTab and play it back at the item's BPM
+- [ ] **7. Practice Timer** — run a timer per practice item
+- [ ] **8. Polish / PWA** — UX polish, installable PWA
+- [ ] **9. Deploy** — move to Postgres and deploy

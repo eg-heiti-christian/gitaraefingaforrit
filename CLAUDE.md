@@ -25,7 +25,7 @@ The server needs `server/.env` (copy `server/.env.example`, and set `BETTER_AUTH
 
 - Request and response shapes go in `shared` and are imported by both sides — don't redeclare them in client or server.
 - Database changes: edit `server/prisma/schema.prisma`, then `npm run db:migrate -- --name <name>`. Never hand-edit `src/generated/prisma/` or existing migrations.
-- SQLite now, Postgres at deploy (milestone 7) — avoid SQLite-only features in queries.
+- SQLite now, Postgres at deploy (milestone 9) — avoid SQLite-only features in queries.
 - New API routes get a Vitest test next to them. Tests run against `server/prisma/test.db`, rebuilt from the migrations on each run.
 - Auth is Better Auth (`server/src/auth/auth.ts`), email + password. It owns `/api/auth/*` and the User, Session, Account and Verification tables — don't add hand-written auth routes or edit those models beyond what Better Auth's config declares. The client talks to it through the helpers in `client/src/api.ts`.
 - Every `/api/*` route registered after `requireAuth` in `app.ts` needs a session; only `/api/health` and `/api/auth/*` are public.
