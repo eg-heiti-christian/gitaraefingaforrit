@@ -4,16 +4,20 @@ import { fetchHealth } from './api';
 import { useLogout, useMe } from './auth';
 import ItemList from './ItemList';
 import LoginForm from './LoginForm';
+import RoutinePage from './RoutinePage';
 import SignupForm from './SignupForm';
 
 export default function App() {
   const me = useMe();
   const logout = useLogout();
   const [authView, setAuthView] = useState<'login' | 'signup'>('login');
+  const [view, setView] = useState<'routine' | 'items'>('routine');
+  // The week grid needs room; everything else reads best narrow.
+  const wide = me.data && view === 'routine';
 
   return (
     <main className="min-h-dvh bg-zinc-900 px-4 py-8 text-zinc-100">
-      <div className="mx-auto max-w-md">
+      <div className={`mx-auto ${wide ? 'max-w-7xl' : 'max-w-md'}`}>
         <header className="flex items-start justify-between gap-4">
           <div>
             <h1 className="text-2xl font-bold">Practice Tracker</h1>
@@ -45,7 +49,30 @@ export default function App() {
           ))}
         {me.data && (
           <>
-            <ItemList userId={me.data.id} />
+            <nav className="mt-6 flex gap-2" aria-label="Sections">
+              {(
+                [
+                  ['routine', 'Routine'],
+                  ['items', 'Items'],
+                ] as const
+              ).map(([key, label]) => (
+                <button
+                  key={key}
+                  onClick={() => setView(key)}
+                  aria-current={view === key ? 'page' : undefined}
+                  className={`rounded-md px-3 py-1 text-sm font-medium ${
+                    view === key ? 'bg-zinc-700 text-zinc-100' : 'text-zinc-400 hover:text-zinc-100'
+                  }`}
+                >
+                  {label}
+                </button>
+              ))}
+            </nav>
+            {view === 'routine' ? (
+              <RoutinePage userId={me.data.id} />
+            ) : (
+              <ItemList userId={me.data.id} />
+            )}
             <SystemStatus />
           </>
         )}
@@ -58,7 +85,7 @@ function SystemStatus() {
   const health = useQuery({ queryKey: ['health'], queryFn: fetchHealth });
 
   return (
-    <section className="mt-8 rounded-xl bg-zinc-800 p-4">
+    <section className="mt-8 rounded-xl bg-zinc-800 p-4 lg:max-w-md">
       <h2 className="text-sm font-semibold tracking-wide text-zinc-400 uppercase">System status</h2>
       {health.isPending && <p className="mt-2">Checking…</p>}
       {health.isError && (

@@ -5,6 +5,7 @@ import { prisma } from './db.js';
 import { auth, CLIENT_IP_HEADER } from './auth/auth.js';
 import { requireAuth } from './auth/require-auth.js';
 import { itemsRouter } from './items/items.js';
+import { routineRouter } from './routine/routine.js';
 
 /**
  * Turns TRUST_PROXY into an Express "trust proxy" value. Express only accepts
@@ -87,6 +88,7 @@ export function createApp() {
   app.use(express.json());
 
   app.use('/api/items', itemsRouter);
+  app.use('/api/routine', routineRouter);
 
   app.use('/api', (_req, res) => {
     const body: ErrorResponse = { error: 'Not found' };

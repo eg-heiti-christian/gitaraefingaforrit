@@ -5,6 +5,9 @@ import type {
   ItemRequest,
   ItemResponse,
   LoginRequest,
+  RoutineDayRequest,
+  RoutineDayResponse,
+  RoutineResponse,
   SignupRequest,
   UserResponse,
 } from '@practice/shared';
@@ -45,6 +48,11 @@ export const updateItem = (id: string, body: ItemRequest) =>
 
 export const deleteItem = (id: string) =>
   request<void>(`/api/items/${encodeURIComponent(id)}`, { method: 'DELETE' });
+
+export const fetchRoutine = () => request<RoutineResponse>('/api/routine');
+
+export const setRoutineDay = (day: number, body: RoutineDayRequest) =>
+  request<RoutineDayResponse>(`/api/routine/${day}`, jsonBody('PUT', body));
 
 // Better Auth's endpoints under /api/auth, on the same origin (Vite proxies /api in dev).
 const authClient = createAuthClient();
