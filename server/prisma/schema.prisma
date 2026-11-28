@@ -24,6 +24,7 @@ model User {
   sessions      Session[]
   accounts      Account[]
   practiceItems PracticeItem[]
+  routineEntries RoutineEntry[]
 }
 
 // `token` is the session cookie value.
@@ -82,7 +83,24 @@ model PracticeItem {
   updatedAt   DateTime @updatedAt
   userId      String
   user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  routineEntries RoutineEntry[]
 
   // Matches the list query: filter by owner, newest first.
   @@index([userId, createdAt, id])
+}
+
+// One item on one day of the weekly routine. An item can be on several days,
+// once per day; `position` orders the items within a day.
+model RoutineEntry {
+  id       String       @id @default(cuid())
+  day      Int // 0 = Monday … 6 = Sunday
+  position Int // 0-based order within the day
+  userId   String
+  user     User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  itemId   String
+  item     PracticeItem @relation(fields: [itemId], references: [id], onDelete: Cascade)
+
+  @@unique([itemId, day])
+  // Matches the routine query: filter by owner, ordered by day then position.
+  @@index([userId, day, position])
 }

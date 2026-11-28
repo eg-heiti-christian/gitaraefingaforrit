@@ -74,6 +74,37 @@ export interface ItemResponse {
   description: string;
 }
 
+// Weekly routine. Days are numbered 0–6, Monday first.
+
+export const DAYS = [
+  'Monday',
+  'Tuesday',
+  'Wednesday',
+  'Thursday',
+  'Friday',
+  'Saturday',
+  'Sunday',
+] as const;
+
+export const MAX_ROUTINE_DAY_ITEMS = 50;
+
+// Replaces a day's whole list; the order of itemIds is the order of the day.
+export const routineDayRequestSchema = z.object({
+  itemIds: z
+    .array(z.string().min(1).max(100).regex(NO_NUL, 'Invalid item id'))
+    .max(MAX_ROUTINE_DAY_ITEMS, `A day can hold at most ${MAX_ROUTINE_DAY_ITEMS} items`)
+    .refine((ids) => new Set(ids).size === ids.length, 'An item can only appear once per day'),
+});
+export type RoutineDayRequest = z.infer<typeof routineDayRequestSchema>;
+
+export interface RoutineDayResponse {
+  day: number;
+  items: ItemResponse[];
+}
+
+/** Always seven days, Monday first. */
+export type RoutineResponse = RoutineDayResponse[];
+
 export interface ErrorResponse {
   error: string;
 }
