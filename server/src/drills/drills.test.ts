@@ -88,6 +88,18 @@ describe('seedDrills', () => {
     expect(items.map((item) => item.hasTab)).toEqual(STARTER_ITEMS.map((d) => d.tab !== ''));
   });
 
+  it('matches names whatever the Unicode form of an accent', async () => {
+    const user = await createUser('player@example.com');
+    const etude = STARTER_ITEMS.find((item) => item.name.includes('é'))!;
+    await prisma.practiceItem.create({
+      data: { name: etude.name.normalize('NFD'), userId: user.id },
+    });
+
+    const result = await seedDrills(user.id, [etude]);
+
+    expect(result).toEqual({ added: [], skipped: [etude.name] });
+  });
+
   it('treats a recapitalised item as already there', async () => {
     const user = await createUser('player@example.com');
     const [first, ...rest] = DRILLS;
@@ -140,7 +152,9 @@ describe('seedDrills', () => {
     const user = await createUser('player@example.com');
     const bad = { ...DRILLS[0]!, name: '' };
 
-    await expect(seedDrills(user.id, [DRILLS[1]!, bad])).rejects.toThrow();
+    await expect(seedDrills(user.id, [DRILLS[1]!, bad])).rejects.toThrow(
+      'Drill 2 ("") is invalid: name: Enter a name',
+    );
     expect(await prisma.practiceItem.count({ where: { userId: user.id } })).toBe(0);
   });
 });
