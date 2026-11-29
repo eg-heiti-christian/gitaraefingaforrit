@@ -11,7 +11,8 @@
     "postdb:migrate": "prisma generate",
     "db:studio": "prisma studio",
     "postinstall": "prisma generate",
-    "user:create": "tsx --env-file=.env src/scripts/create-user.ts"
+    "user:create": "tsx --env-file=.env src/scripts/create-user.ts",
+    "seed:drills": "tsx --env-file=.env src/scripts/seed-drills.ts"
   },
   "dependencies": {
     "@practice/shared": "*",
@@ -21,6 +22,7 @@
     "express": "^5.1.0"
   },
   "devDependencies": {
+    "@coderline/alphatab": "^1.9.0",
     "@types/express": "^5.0.3",
     "@types/node": "^26.6.5",
     "@types/supertest": "^6.0.3",
