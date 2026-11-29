@@ -14,7 +14,7 @@ async function loggedIn(email = EMAIL) {
 async function addItem(agent: Agent, name: string): Promise<ItemResponse> {
   const res = await agent
     .post('/api/items')
-    .send({ name, description: '', targetBpm: null, bpmStep: 5 })
+    .send({ name, description: '', targetBpm: null, bpmStep: 5, practiceMinutes: null })
     .expect(201);
   return res.body as ItemResponse;
 }

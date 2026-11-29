@@ -19,6 +19,7 @@ export const itemSelect = {
   targetBpm: true,
   bpmStep: true,
   hasTab: true,
+  practiceMinutes: true,
 } satisfies Prisma.PracticeItemSelect;
 
 interface ItemRow {
@@ -28,6 +29,7 @@ interface ItemRow {
   targetBpm: number | null;
   bpmStep: number;
   hasTab: boolean;
+  practiceMinutes: number | null;
 }
 
 type RecentLog = { bpm: number; result: string };

@@ -132,5 +132,18 @@ export const ETUDES: readonly Drill[] = [
 
 export const SOLOS: readonly Drill[] = [...ETUDES, ...SONG_SOLOS];
 
+// Timer lengths for the starter items: short focused drills, longer solos.
+const DRILL_MINUTES = 5;
+const SOLO_MINUTES = 10;
+
+const withMinutes = (minutes: number) => (drill: Drill) => ({
+  ...drill,
+  // An explicit null keeps the drill a stopwatch.
+  practiceMinutes: drill.practiceMinutes === undefined ? minutes : drill.practiceMinutes,
+});
+
 /** Everything the seed adds, in practice order. */
-export const STARTER_ITEMS: readonly Drill[] = [...DRILLS, ...SOLOS];
+export const STARTER_ITEMS: readonly Drill[] = [
+  ...DRILLS.map(withMinutes(DRILL_MINUTES)),
+  ...SOLOS.map(withMinutes(SOLO_MINUTES)),
+];

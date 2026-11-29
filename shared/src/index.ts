@@ -165,6 +165,7 @@ export function suggestNextBpm(
 
 export const MAX_ITEM_NAME_LENGTH = 100;
 export const MAX_ITEM_DESCRIPTION_LENGTH = 280;
+export const MAX_PRACTICE_MINUTES = 120;
 
 // Postgres text can't hold NUL characters, so they're refused up front.
 const NO_NUL = /^[^\0]*$/;
@@ -193,6 +194,13 @@ export const itemRequestSchema = z.object({
     .int('BPM step must be a whole number')
     .min(1, 'BPM step must be at least 1')
     .max(MAX_BPM_STEP, `BPM step must be at most ${MAX_BPM_STEP}`),
+  // Planned minutes for the practice timer; null for a stopwatch instead.
+  practiceMinutes: z
+    .number('Enter the practice minutes')
+    .int('Practice minutes must be a whole number')
+    .min(1, 'Practice minutes must be at least 1')
+    .max(MAX_PRACTICE_MINUTES, `Practice minutes must be at most ${MAX_PRACTICE_MINUTES}`)
+    .nullable(),
 });
 export type ItemRequest = z.infer<typeof itemRequestSchema>;
 
@@ -207,6 +215,8 @@ export interface ItemResponse {
   suggestion: BpmSuggestion | null;
   /** Whether the item has tab; the text itself comes from /api/items/:id/tab. */
   hasTab: boolean;
+  /** Planned minutes for the timer; null when it counts up instead. */
+  practiceMinutes: number | null;
 }
 
 // Tablature, written in alphaTex. Stored as-is: alphaTab reports syntax errors
@@ -267,6 +277,31 @@ export interface DayCompletionsResponse {
   date: string;
   /** The items marked done that day. */
   itemIds: string[];
+}
+
+// Practice time. The timer adds the seconds practised to an item's total for
+// the local date; adding (not setting) means two tabs can't overwrite each other.
+
+export const MAX_PRACTICE_SECONDS_PER_ADD = 4 * 60 * 60;
+
+export const practiceTimeAddSchema = z.object({
+  seconds: z
+    .number('Send the seconds practised')
+    .int('Seconds must be a whole number')
+    .min(1, 'Seconds must be at least 1')
+    .max(MAX_PRACTICE_SECONDS_PER_ADD, `At most ${MAX_PRACTICE_SECONDS_PER_ADD} seconds at a time`),
+});
+export type PracticeTimeAddRequest = z.infer<typeof practiceTimeAddSchema>;
+
+/** An item's total seconds practised on a date. */
+export interface PracticeTimeResponse {
+  itemId: string;
+  seconds: number;
+}
+
+export interface DayPracticeTimeResponse {
+  date: string;
+  items: PracticeTimeResponse[];
 }
 
 export interface ErrorResponse {

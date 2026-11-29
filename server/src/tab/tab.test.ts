@@ -3,7 +3,7 @@ import { MAX_TAB_LENGTH } from '@practice/shared';
 import { client, EMAIL, signUp } from '../../test/helpers.js';
 import { prisma } from '../db.js';
 
-const ITEM = { name: 'Riff', description: '', targetBpm: null, bpmStep: 5 };
+const ITEM = { name: 'Riff', description: '', targetBpm: null, bpmStep: 5, practiceMinutes: null };
 // Line breaks and indentation are kept as written.
 const TAB = '\\title "Riff"\n\\tempo 90\n.\n  0.6.4 3.6.4 5.6.4 0.5.4 |';
 

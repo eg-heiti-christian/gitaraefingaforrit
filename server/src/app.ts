@@ -7,6 +7,7 @@ import { requireAuth } from './auth/require-auth.js';
 import { bpmRouter } from './bpm/bpm.js';
 import { completionsRouter } from './completions/completions.js';
 import { itemsRouter } from './items/items.js';
+import { practiceTimeRouter } from './practice-time/practice-time.js';
 import { routineRouter } from './routine/routine.js';
 import { tabRouter } from './tab/tab.js';
 
@@ -95,6 +96,7 @@ export function createApp() {
   app.use('/api/items', itemsRouter);
   app.use('/api/routine', routineRouter);
   app.use('/api/completions', completionsRouter);
+  app.use('/api/practice-time', practiceTimeRouter);
 
   app.use('/api', (_req, res) => {
     const body: ErrorResponse = { error: 'Not found' };

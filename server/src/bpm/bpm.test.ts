@@ -2,7 +2,13 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { client, EMAIL, signUp } from '../../test/helpers.js';
 import { prisma } from '../db.js';
 
-const ITEM = { name: 'Spider exercise', description: '', targetBpm: 160, bpmStep: 5 };
+const ITEM = {
+  name: 'Spider exercise',
+  description: '',
+  targetBpm: 160,
+  bpmStep: 5,
+  practiceMinutes: null,
+};
 
 async function loggedIn(email = EMAIL) {
   const agent = client();
