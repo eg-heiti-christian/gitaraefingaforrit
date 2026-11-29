@@ -68,6 +68,19 @@ describe('suggestNextBpm', () => {
     ).toMatchObject({ bpm: 120, reason: 'back-to-clean' });
   });
 
+  it('drops at least a step after struggling twice, even with a clean tempo just below', () => {
+    expect(
+      suggestNextBpm(log([120, 'struggled'], [120, 'struggled'], [119, 'clean']), 160, 5),
+    ).toMatchObject({ bpm: 115, reason: 'back-to-clean' });
+  });
+
+  it('holds at a tempo past the target after one clean session there', () => {
+    expect(suggestNextBpm(log([165, 'clean'], [150, 'clean']), 160, 5)).toMatchObject({
+      bpm: 165,
+      reason: 'hold',
+    });
+  });
+
   it('drops two steps after struggling twice with no slower clean session', () => {
     expect(
       suggestNextBpm(log([135, 'struggled'], [135, 'struggled'], [140, 'clean']), 160, 5),

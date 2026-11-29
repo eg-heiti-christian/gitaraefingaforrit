@@ -211,6 +211,39 @@ describe('current BPM and suggestion on items', () => {
     expect(await getItem(agent)).toMatchObject({ currentBpm: null, suggestion: null });
   });
 
+  it("come from each item's own logs", async () => {
+    const agent = await loggedIn();
+    const a = await createItem(agent);
+    const b = await createItem(agent);
+    await logBpm(agent, a, 100);
+    await logBpm(agent, b, 140, 'struggled');
+    await logBpm(agent, a, 100);
+
+    const res = await agent.get('/api/items').expect(200);
+
+    const byId = new Map(res.body.map((item: { id: string }) => [item.id, item]));
+    expect(byId.get(a)).toMatchObject({ currentBpm: 100, suggestion: { bpm: 105, reason: 'up' } });
+    expect(byId.get(b)).toMatchObject({
+      currentBpm: 140,
+      suggestion: { bpm: 135, reason: 'down' },
+    });
+  });
+
+  it('only look at the newest 10 logs', async () => {
+    const agent = await loggedIn();
+    const itemId = await createItem(agent);
+    // The only clean session below 140 is the 11th newest, so it's out of reach.
+    await logBpm(agent, itemId, 120);
+    for (let i = 0; i < 8; i++) await logBpm(agent, itemId, 135, 'shaky');
+    await logBpm(agent, itemId, 140, 'struggled');
+    await logBpm(agent, itemId, 140, 'struggled');
+
+    expect(await getItem(agent)).toMatchObject({
+      currentBpm: 140,
+      suggestion: { bpm: 130, reason: 'back-to-clean' },
+    });
+  });
+
   it('show on routine items too', async () => {
     const agent = await loggedIn();
     const itemId = await createItem(agent);

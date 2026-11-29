@@ -84,7 +84,10 @@ export function describeSuggestion(item: ItemResponse): { title: string; detail:
     case 'hold':
       return {
         title: `Next: stay at ${bpm} BPM`,
-        detail: 'Move up once it’s clean twice in a row.',
+        detail:
+          targetBpm !== null && bpm >= targetBpm
+            ? 'You’re at the target. One more clean session here locks it in.'
+            : 'Move up once it’s clean twice in a row.',
       };
     case 'down':
       return {

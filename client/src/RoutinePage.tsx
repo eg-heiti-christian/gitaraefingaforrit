@@ -15,26 +15,9 @@ export default function RoutinePage({ userId }: { userId: string }) {
       <p className="mt-8 text-red-400">Could not load your routine: {routine.error.message}</p>
     );
 
-  const todayItems = routine.data[today]?.items ?? [];
-
+  // Today's items are on the Today tab; here today's card is just highlighted.
   return (
     <>
-      <section className="mt-8 rounded-xl bg-zinc-800 p-4 lg:max-w-md">
-        <h2 className="text-lg font-semibold">Today · {DAYS[today]}</h2>
-        {todayItems.length === 0 ? (
-          <p className="mt-2 text-zinc-400">Nothing scheduled today.</p>
-        ) : (
-          <ol className="mt-2 list-inside list-decimal space-y-1">
-            {todayItems.map((item) => (
-              <li key={item.id} className="wrap-break-word">
-                {item.name}
-                <BpmLine item={item} />
-              </li>
-            ))}
-          </ol>
-        )}
-      </section>
-
       <section className="mt-8">
         <h2 className="text-lg font-semibold">Week</h2>
         {items.isPending && <p className="mt-2 text-zinc-400">Loading your items…</p>}

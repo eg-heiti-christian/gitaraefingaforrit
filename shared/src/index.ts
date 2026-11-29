@@ -99,7 +99,8 @@ export interface BpmSuggestion {
    * up: two clean sessions in a row, so one step faster.
    * hold: clean once or shaky, so the same tempo again.
    * down: struggled, so one step slower.
-   * back-to-clean: struggled twice in a row, so back to the last clean tempo.
+   * back-to-clean: struggled twice in a row, so back to the last clean tempo
+   *   (or a step down, if that's slower).
    * at-target: clean twice at the target already.
    */
   reason: 'up' | 'hold' | 'down' | 'back-to-clean' | 'at-target';
@@ -144,8 +145,9 @@ export function suggestNextBpm(
       reason = 'up';
     }
   } else if (last.result === 'struggled' && prev?.result === 'struggled') {
+    // Never less of a drop than a single struggle gives.
     const clean = logs.find((log) => log.result === 'clean' && log.bpm < last.bpm);
-    bpm = clean ? clean.bpm : last.bpm - 2 * step;
+    bpm = clean ? Math.min(clean.bpm, last.bpm - step) : last.bpm - 2 * step;
     reason = 'back-to-clean';
   } else if (last.result === 'struggled') {
     bpm = last.bpm - step;
