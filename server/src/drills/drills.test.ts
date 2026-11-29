@@ -1,0 +1,130 @@
+import { beforeEach, describe, expect, it } from 'vitest';
+import * as alphaTab from '@coderline/alphatab';
+import { itemRequestSchema, tabRequestSchema } from '@practice/shared';
+import { prisma } from '../db.js';
+import { DRILLS } from './drills.js';
+import { STARTER_ITEMS } from './solos.js';
+import { seedDrills } from './seed.js';
+
+function parseTab(tex: string) {
+  const importer = new alphaTab.importer.AlphaTexImporter();
+  importer.logErrors = false;
+  importer.initFromString(tex, new alphaTab.Settings());
+  try {
+    return importer.readScore();
+  } catch (err) {
+    // alphaTab's message only says to check the diagnostics; show them.
+    const { lexerDiagnostics, parserDiagnostics, semanticDiagnostics } = err as Record<
+      string,
+      { items: { message: string; severity: number; start?: { line: number; col: number } }[] }
+    >;
+    const errors = [lexerDiagnostics, parserDiagnostics, semanticDiagnostics]
+      .flatMap((diagnostics) => diagnostics?.items ?? [])
+      .filter((d) => d.severity > 0)
+      .map((d) => `${d.start?.line}:${d.start?.col} ${d.message}`);
+    throw new Error(errors.length ? errors.join('\n') : String(err), { cause: err });
+  }
+}
+
+async function createUser(email: string) {
+  return prisma.user.create({ data: { id: email, name: 'Player', email } });
+}
+
+describe('STARTER_ITEMS', () => {
+  it('have unique names', () => {
+    const names = STARTER_ITEMS.map((drill) => drill.name);
+    expect(new Set(names).size).toBe(names.length);
+  });
+
+  it.each(STARTER_ITEMS.map((drill) => [drill.name, drill] as const))(
+    '%s is a valid item',
+    (_, drill) => {
+      expect(itemRequestSchema.parse(drill)).toEqual({
+        name: drill.name,
+        description: drill.description,
+        targetBpm: drill.targetBpm,
+        bpmStep: drill.bpmStep,
+      });
+      expect(tabRequestSchema.parse({ tab: drill.tab }).tab).toBe(drill.tab);
+    },
+  );
+
+  it.each(
+    STARTER_ITEMS.filter((drill) => drill.tab !== '').map((drill) => [drill.name, drill] as const),
+  )('%s has tab that parses, at its target tempo, with full bars', (_, drill) => {
+    const score = parseTab(drill.tab);
+    expect(score.tempo).toBe(drill.targetBpm);
+    const bars = score.tracks[0]!.staves[0]!.bars;
+    for (const [i, bar] of bars.entries()) {
+      const beats = bar.voices[0]!.beats;
+      const last = beats[beats.length - 1]!;
+      expect(last.playbackStart + last.playbackDuration, `bar ${i + 1}`).toBe(
+        score.masterBars[i]!.calculateDuration(),
+      );
+    }
+  });
+});
+
+describe('seedDrills', () => {
+  beforeEach(async () => {
+    // Items cascade.
+    await prisma.user.deleteMany();
+  });
+
+  it('adds every drill with its tab, in order', async () => {
+    const user = await createUser('player@example.com');
+    const result = await seedDrills(user.id, DRILLS);
+
+    expect(result).toEqual({ added: DRILLS.map((d) => d.name), skipped: [] });
+    const items = await prisma.practiceItem.findMany({
+      where: { userId: user.id },
+      orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
+    });
+    expect(items.map((item) => item.name)).toEqual(DRILLS.map((d) => d.name));
+    expect(items.every((item) => item.hasTab && item.tab !== '')).toBe(true);
+  });
+
+  it('adds nothing when run again', async () => {
+    const user = await createUser('player@example.com');
+    await seedDrills(user.id, DRILLS);
+    const again = await seedDrills(user.id, DRILLS);
+
+    expect(again).toEqual({ added: [], skipped: DRILLS.map((d) => d.name) });
+    expect(await prisma.practiceItem.count({ where: { userId: user.id } })).toBe(DRILLS.length);
+  });
+
+  it('adds only new drills and leaves existing items as they are', async () => {
+    const user = await createUser('player@example.com');
+    const [first, ...rest] = DRILLS;
+    await prisma.practiceItem.create({
+      data: { name: first!.name, description: 'My notes', userId: user.id },
+    });
+
+    const result = await seedDrills(user.id, DRILLS);
+
+    expect(result).toEqual({ added: rest.map((d) => d.name), skipped: [first!.name] });
+    const kept = await prisma.practiceItem.findFirstOrThrow({
+      where: { userId: user.id, name: first!.name },
+    });
+    expect(kept).toMatchObject({ description: 'My notes', tab: '', hasTab: false });
+  });
+
+  it("doesn't count or change another user's items", async () => {
+    const other = await createUser('other@example.com');
+    await seedDrills(other.id, DRILLS.slice(0, 1));
+    const user = await createUser('player@example.com');
+
+    const result = await seedDrills(user.id, DRILLS);
+
+    expect(result.added).toHaveLength(DRILLS.length);
+    expect(await prisma.practiceItem.count({ where: { userId: other.id } })).toBe(1);
+  });
+
+  it('refuses a drill the API would refuse, writing nothing', async () => {
+    const user = await createUser('player@example.com');
+    const bad = { ...DRILLS[0]!, name: '' };
+
+    await expect(seedDrills(user.id, [DRILLS[1]!, bad])).rejects.toThrow();
+    expect(await prisma.practiceItem.count({ where: { userId: user.id } })).toBe(0);
+  });
+});
