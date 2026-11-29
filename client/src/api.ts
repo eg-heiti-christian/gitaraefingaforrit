@@ -12,6 +12,8 @@ import type {
   RoutineDayResponse,
   RoutineResponse,
   SignupRequest,
+  TabRequest,
+  TabResponse,
   UserResponse,
 } from '@practice/shared';
 
@@ -61,6 +63,13 @@ export const logBpm = (itemId: string, body: BpmLogRequest) =>
 
 export const deleteBpmLog = (itemId: string, logId: string) =>
   request<void>(`${bpmPath(itemId)}/${encodeURIComponent(logId)}`, { method: 'DELETE' });
+
+const tabPath = (itemId: string) => `/api/items/${encodeURIComponent(itemId)}/tab`;
+
+export const fetchTab = (itemId: string) => request<TabResponse>(tabPath(itemId));
+
+export const saveTab = (itemId: string, body: TabRequest) =>
+  request<TabResponse>(tabPath(itemId), jsonBody('PUT', body));
 
 export const fetchCompletions = (date: string) =>
   request<DayCompletionsResponse>(`/api/completions/${encodeURIComponent(date)}`);

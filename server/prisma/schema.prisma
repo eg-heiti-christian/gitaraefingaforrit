@@ -83,6 +83,10 @@ model PracticeItem {
   description String   @default("")
   targetBpm   Int?
   bpmStep     Int      @default(5)
+  // alphaTex source; "" when the item has no tab.
+  tab         String   @default("")
+  // tab != "", kept with it by the tab route, so lists needn't read the text.
+  hasTab      Boolean  @default(false)
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
   userId      String

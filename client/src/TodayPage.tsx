@@ -2,6 +2,7 @@ import { DAYS, type ItemResponse } from '@practice/shared';
 import BpmPanel from './BpmPanel';
 import { useCompletions, useSetDone } from './completions';
 import { useRoutine, useToday } from './routine';
+import TabPanel from './TabPanel';
 
 const longDate = new Intl.DateTimeFormat(undefined, { month: 'long', day: 'numeric' });
 
@@ -117,6 +118,7 @@ function TodayItem({ userId, date, item, done, onDoneChange }: TodayItemProps) {
         </span>
       </label>
       <BpmPanel userId={userId} item={item} logDate={date} />
+      <TabPanel userId={userId} item={item} />
     </li>
   );
 }

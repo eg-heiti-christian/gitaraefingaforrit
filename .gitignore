@@ -4,6 +4,10 @@ coverage/
 **/generated/prisma/
 *.log
 
+# Copied in by the alphaTab Vite plugin
+client/public/font/
+client/public/soundfont/
+
 # Env and local data
 .env
 *.db

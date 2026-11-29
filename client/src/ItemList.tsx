@@ -2,6 +2,7 @@ import { useState } from 'react';
 import type { ItemRequest, ItemResponse } from '@practice/shared';
 import BpmPanel from './BpmPanel';
 import ItemForm from './ItemForm';
+import TabPanel from './TabPanel';
 import { useCreateItem, useDeleteItem, useItems, useUpdateItem } from './items';
 
 export default function ItemList({ userId }: { userId: string }) {
@@ -73,9 +74,11 @@ function ItemRow({ userId, item }: { userId: string; item: ItemResponse }) {
     if (window.confirm(`Delete "${item.name}"? This can't be undone.`)) deleteItem.mutate();
   }
 
-  if (editing) {
-    return (
-      <li className="py-3">
+  // The tab panel stays mounted while the item form is open, so an unsaved
+  // tab draft survives editing the item's other fields.
+  return (
+    <li className="py-3">
+      {editing ? (
         <ItemForm
           initial={item}
           submitLabel="Save"
@@ -84,12 +87,39 @@ function ItemRow({ userId, item }: { userId: string; item: ItemResponse }) {
           onSubmit={handleUpdate}
           onCancel={() => setEditing(false)}
         />
-      </li>
-    );
-  }
+      ) : (
+        <ItemSummary
+          item={item}
+          deletePending={deleteItem.isPending}
+          onEdit={() => {
+            updateItem.reset();
+            deleteItem.reset();
+            setEditing(true);
+          }}
+          onDelete={handleDelete}
+        />
+      )}
+      {!editing && deleteItem.isError && (
+        <p role="alert" className="mt-2 text-sm text-red-400">
+          Could not delete: {deleteItem.error.message}
+        </p>
+      )}
+      {!editing && <BpmPanel userId={userId} item={item} />}
+      <TabPanel userId={userId} item={item} editable />
+    </li>
+  );
+}
 
+type ItemSummaryProps = {
+  item: ItemResponse;
+  deletePending: boolean;
+  onEdit: () => void;
+  onDelete: () => void;
+};
+
+function ItemSummary({ item, deletePending, onEdit, onDelete }: ItemSummaryProps) {
   return (
-    <li className="py-3">
+    <>
       <div className="flex items-start justify-between gap-4">
         <div className="min-w-0">
           <p className="font-medium wrap-break-word">{item.name}</p>
@@ -99,20 +129,16 @@ function ItemRow({ userId, item }: { userId: string; item: ItemResponse }) {
         </div>
         <div className="flex shrink-0 gap-3 text-sm">
           <button
-            onClick={() => {
-              updateItem.reset();
-              deleteItem.reset();
-              setEditing(true);
-            }}
-            disabled={deleteItem.isPending}
+            onClick={onEdit}
+            disabled={deletePending}
             aria-label={`Edit ${item.name}`}
             className="text-emerald-400 hover:underline disabled:opacity-50"
           >
             Edit
           </button>
           <button
-            onClick={handleDelete}
-            disabled={deleteItem.isPending}
+            onClick={onDelete}
+            disabled={deletePending}
             aria-label={`Delete ${item.name}`}
             className="text-red-400 hover:underline disabled:opacity-50"
           >
@@ -120,12 +146,6 @@ function ItemRow({ userId, item }: { userId: string; item: ItemResponse }) {
           </button>
         </div>
       </div>
-      {deleteItem.isError && (
-        <p role="alert" className="mt-2 text-sm text-red-400">
-          Could not delete: {deleteItem.error.message}
-        </p>
-      )}
-      <BpmPanel userId={userId} item={item} />
-    </li>
+    </>
   );
 }
