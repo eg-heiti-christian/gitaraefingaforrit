@@ -17,4 +17,4 @@ description: Build the next unchecked milestone from ROADMAP.md (or the one name
 
 4. **Verify.** Run `npm run typecheck`, `npm test` and `npm run lint` until all pass. If the milestone changes the UI, start the app and check that the new flow works.
 
-5. **Finish.** Tick the milestone's box in `ROADMAP.md`. Report what was built, how it was verified, and anything left undone or decided along the way. Suggest `/code-review` (and `/security-review` for milestones 2 (Auth) and 10 (Deploy)). Don't commit unless asked, and don't start the next milestone.
+5. **Finish.** Tick the milestone's box in `ROADMAP.md`. Report what was built, how it was verified, and anything left undone or decided along the way. Suggest `/code-review` (and `/security-review` for milestones 2 (Auth) and 11 (Deploy)). Don't commit unless asked, and don't start the next milestone.

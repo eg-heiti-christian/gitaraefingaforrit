@@ -18,6 +18,7 @@ npm workspaces, TypeScript everywhere (Node 26, see `.nvmrc`):
 - `npm run lint` / `npm run format`
 - `npm run db:migrate -- --name <name>` — create and apply a Prisma migration (`prisma migrate dev`), then regenerate the client; always pass `--name`, since it prompts for one otherwise
 - `npm run user:create` — create a user or reset a user's password (interactive)
+- `npm run seed:drills -- <email>` — add the starter drills and solos (`server/src/drills/`) to an account; only items it doesn't have yet, by name, so it's safe to rerun
 
 The server needs `server/.env` (copy `server/.env.example`, and set `BETTER_AUTH_SECRET`).
 
@@ -25,7 +26,7 @@ The server needs `server/.env` (copy `server/.env.example`, and set `BETTER_AUTH
 
 - Request and response shapes go in `shared` and are imported by both sides — don't redeclare them in client or server.
 - Database changes: edit `server/prisma/schema.prisma`, then `npm run db:migrate -- --name <name>`. Never hand-edit `src/generated/prisma/` or existing migrations.
-- SQLite now, Postgres at deploy (milestone 10) — avoid SQLite-only features in queries.
+- SQLite now, Postgres at deploy (milestone 11) — avoid SQLite-only features in queries.
 - New API routes get a Vitest test next to them. Tests run against `server/prisma/test.db`, rebuilt from the migrations on each run.
 - Auth is Better Auth (`server/src/auth/auth.ts`), email + password. It owns `/api/auth/*` and the User, Session, Account and Verification tables — don't add hand-written auth routes or edit those models beyond what Better Auth's config declares. The client talks to it through the helpers in `client/src/api.ts`.
 - Every `/api/*` route registered after `requireAuth` in `app.ts` needs a session; only `/api/health` and `/api/auth/*` are public.

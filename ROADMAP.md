@@ -23,5 +23,6 @@ Each milestone is built and reviewed before the next one starts.
 - [x] **6. Today's session** — practise today's routine items: mark each done (saved per day) and log BPM from the same view
 - [x] **7. Tablature** — write tab per item in alphaTex; render it with alphaTab and play it back at the item's BPM
 - [ ] **8. Practice Timer** — run a timer per practice item
-- [ ] **9. Polish / PWA** — UX polish, installable PWA
-- [ ] **10. Deploy** — move to Postgres and deploy
+- [ ] **9. Tags** — tag practice items (e.g. "scales", "arpeggios", "sweep picking") and filter items by tag
+- [ ] **10. Polish / PWA** — UX polish, installable PWA
+- [ ] **11. Deploy** — move to Postgres and deploy
