@@ -22,7 +22,7 @@ export function useCreateItem() {
 // the refetch drops the stale row. The routine shows items too, so it's
 // refetched as well, unless a routine save is in flight: that save refetches
 // it when it settles, and refetching now could undo its change on screen.
-function useInvalidateItems() {
+export function useInvalidateItems() {
   const queryClient = useQueryClient();
   return () =>
     Promise.all([

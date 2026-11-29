@@ -4,6 +4,7 @@ import type { ErrorResponse, HealthResponse } from '@practice/shared';
 import { prisma } from './db.js';
 import { auth, CLIENT_IP_HEADER } from './auth/auth.js';
 import { requireAuth } from './auth/require-auth.js';
+import { bpmRouter } from './bpm/bpm.js';
 import { itemsRouter } from './items/items.js';
 import { routineRouter } from './routine/routine.js';
 
@@ -87,6 +88,7 @@ export function createApp() {
   // After requireAuth, so anonymous requests are refused before their bodies are parsed.
   app.use(express.json());
 
+  app.use('/api/items/:itemId/bpm', bpmRouter);
   app.use('/api/items', itemsRouter);
   app.use('/api/routine', routineRouter);
 

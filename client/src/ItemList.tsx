@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import type { ItemRequest, ItemResponse } from '@practice/shared';
+import BpmPanel from './BpmPanel';
 import ItemForm from './ItemForm';
 import { useCreateItem, useDeleteItem, useItems, useUpdateItem } from './items';
 
@@ -51,7 +52,7 @@ export default function ItemList({ userId }: { userId: string }) {
       {items.data && items.data.length > 0 && (
         <ul className="mt-4 divide-y divide-zinc-700">
           {items.data.map((item) => (
-            <ItemRow key={item.id} item={item} />
+            <ItemRow key={item.id} userId={userId} item={item} />
           ))}
         </ul>
       )}
@@ -59,7 +60,7 @@ export default function ItemList({ userId }: { userId: string }) {
   );
 }
 
-function ItemRow({ item }: { item: ItemResponse }) {
+function ItemRow({ userId, item }: { userId: string; item: ItemResponse }) {
   const updateItem = useUpdateItem(item.id);
   const deleteItem = useDeleteItem(item.id);
   const [editing, setEditing] = useState(false);
@@ -124,6 +125,7 @@ function ItemRow({ item }: { item: ItemResponse }) {
           Could not delete: {deleteItem.error.message}
         </p>
       )}
+      <BpmPanel userId={userId} item={item} />
     </li>
   );
 }

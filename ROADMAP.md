@@ -19,7 +19,7 @@ Each milestone is built and reviewed before the next one starts.
 - [x] **2. Auth** — sign-up, login and logout
 - [x] **3. Items CRUD** — create, edit, and delete practice items
 - [x] **4. Weekly routine** — assign items to days of the week
-- [ ] **5. BPM updates + history chart** — log BPM changes and chart progress
+- [x] **5. BPM updates + history chart** — log BPM changes and chart progress, with clean/shaky/struggled ratings and suggested next tempos
 - [ ] **6. Tablature** — write tab per item in alphaTex; render it with alphaTab and play it back at the item's BPM
 - [ ] **7. Practice Timer** — run a timer per practice item
 - [ ] **8. Polish / PWA** — UX polish, installable PWA

@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { DAYS, MAX_ROUTINE_DAY_ITEMS, type ItemResponse } from '@practice/shared';
+import { bpmSummary } from './bpm';
 import { useItems } from './items';
 import { useRoutine, useSetRoutineDay, useTodayIndex } from './routine';
 
@@ -27,6 +28,7 @@ export default function RoutinePage({ userId }: { userId: string }) {
             {todayItems.map((item) => (
               <li key={item.id} className="wrap-break-word">
                 {item.name}
+                <BpmLine item={item} />
               </li>
             ))}
           </ol>
@@ -123,7 +125,10 @@ function DayCard({
         <ol className="mt-2 space-y-1">
           {dayItems.map((item, index) => (
             <li key={item.id} className="flex items-start justify-between gap-1 text-sm">
-              <span className="min-w-0 wrap-break-word">{item.name}</span>
+              <span className="min-w-0 wrap-break-word">
+                {item.name}
+                <BpmLine item={item} />
+              </span>
               <span className="flex shrink-0">
                 <IconButton
                   label={`Move ${item.name} up on ${dayName}`}
@@ -206,5 +211,19 @@ function IconButton({
       className={`rounded px-1 hover:bg-zinc-700 disabled:opacity-30 disabled:hover:bg-transparent ${className}`}
       {...props}
     />
+  );
+}
+
+/** "120 / 160 BPM · next 125", or nothing for an item without a tempo. */
+function BpmLine({ item }: { item: ItemResponse }) {
+  const summary = bpmSummary(item);
+  if (!summary) return null;
+  const next =
+    item.suggestion && item.suggestion.bpm !== item.currentBpm ? item.suggestion.bpm : null;
+  return (
+    <span className="block text-xs text-zinc-400 tabular-nums">
+      {summary}
+      {next !== null && ` · next ${next}`}
+    </span>
   );
 }

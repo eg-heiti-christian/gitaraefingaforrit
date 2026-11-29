@@ -8,10 +8,10 @@ import {
 } from '@practice/shared';
 import { prisma } from '../db.js';
 import { parseBody, sendNotFound } from '../http.js';
-import { itemFields } from '../items/items.js';
+import { itemSelect, toItemResponse } from '../items/items.js';
 import { withRetry } from '../retry.js';
 
-const entryFields = { day: true, item: { select: itemFields } } as const;
+const entryFields = { day: true, item: { select: itemSelect } } as const;
 
 /** The day index 0–6 from a route parameter, or null. */
 function parseDay(param: string): number | null {
@@ -30,7 +30,7 @@ function replaceDay(userId: string, day: number, itemIds: string[]) {
     // Checks ownership and fetches what the response needs in one query.
     const owned = await tx.practiceItem.findMany({
       where: { userId, id: { in: itemIds } },
-      select: itemFields,
+      select: itemSelect,
     });
     if (owned.length !== itemIds.length) return null;
 
@@ -38,7 +38,7 @@ function replaceDay(userId: string, day: number, itemIds: string[]) {
     await tx.routineEntry.createMany({
       data: itemIds.map((itemId, position) => ({ userId, itemId, day, position })),
     });
-    const byId = new Map(owned.map((item) => [item.id, item]));
+    const byId = new Map(owned.map((item) => [item.id, toItemResponse(item)]));
     return itemIds.flatMap((id) => byId.get(id) ?? []);
   });
 }
@@ -52,7 +52,7 @@ routineRouter.get('/', async (_req, res) => {
     select: entryFields,
   });
   const routine: RoutineResponse = DAYS.map((_name, day) => ({ day, items: [] }));
-  for (const entry of entries) routine[entry.day]?.items.push(entry.item);
+  for (const entry of entries) routine[entry.day]?.items.push(toItemResponse(entry.item));
   res.json(routine);
 });
 
