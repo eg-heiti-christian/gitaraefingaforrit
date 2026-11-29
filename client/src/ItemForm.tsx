@@ -1,6 +1,10 @@
 import { useState, type FormEvent } from 'react';
 import {
+  DEFAULT_BPM_STEP,
   itemRequestSchema,
+  MAX_BPM,
+  MAX_BPM_STEP,
+  MIN_BPM,
   MAX_ITEM_DESCRIPTION_LENGTH,
   MAX_ITEM_NAME_LENGTH,
   type ItemRequest,
@@ -16,7 +20,7 @@ type ItemFormProps = {
   onCancel: () => void;
 };
 
-/** The name and description fields, for adding an item or editing one. */
+/** The item's fields, for adding an item or editing one. */
 export default function ItemForm({
   initial,
   submitLabel,
@@ -27,11 +31,19 @@ export default function ItemForm({
 }: ItemFormProps) {
   const [name, setName] = useState(initial?.name ?? '');
   const [description, setDescription] = useState(initial?.description ?? '');
+  // Kept as typed, so the fields can be cleared; parsed on submit.
+  const [targetBpm, setTargetBpm] = useState(initial?.targetBpm?.toString() ?? '');
+  const [bpmStep, setBpmStep] = useState(String(initial?.bpmStep ?? DEFAULT_BPM_STEP));
   const [validationError, setValidationError] = useState<string | null>(null);
 
   function handleSubmit(event: FormEvent) {
     event.preventDefault();
-    const parsed = itemRequestSchema.safeParse({ name, description });
+    const parsed = itemRequestSchema.safeParse({
+      name,
+      description,
+      targetBpm: targetBpm.trim() === '' ? null : Number(targetBpm),
+      bpmStep: Number(bpmStep),
+    });
     if (!parsed.success) {
       setValidationError(parsed.error.issues[0]?.message ?? 'Invalid item');
       return;
@@ -58,6 +70,31 @@ export default function ItemForm({
         value={description}
         onChange={(e) => setDescription(e.target.value)}
       />
+      <div className="grid grid-cols-2 gap-3">
+        <Field
+          label="Target BPM"
+          hint="Optional. Set it to track tempo."
+          type="number"
+          inputMode="numeric"
+          min={MIN_BPM}
+          max={MAX_BPM}
+          step={1}
+          value={targetBpm}
+          onChange={(e) => setTargetBpm(e.target.value)}
+        />
+        <Field
+          label="BPM step"
+          hint="How much to speed up each time"
+          type="number"
+          inputMode="numeric"
+          min={1}
+          max={MAX_BPM_STEP}
+          step={1}
+          required
+          value={bpmStep}
+          onChange={(e) => setBpmStep(e.target.value)}
+        />
+      </div>
 
       {error && (
         <p role="alert" className="text-sm text-red-400">

@@ -40,6 +40,127 @@ export interface UserResponse {
   name: string;
 }
 
+// Calendar dates, as YYYY-MM-DD in the user's local time.
+
+/** A real calendar date in YYYY-MM-DD form. */
+export const localDateSchema = z
+  .string()
+  .regex(/^\d{4}-\d{2}-\d{2}$/, 'Dates are YYYY-MM-DD')
+  .refine(
+    (date) => {
+      const parsed = new Date(`${date}T00:00:00Z`);
+      return !Number.isNaN(parsed.getTime()) && parsed.toISOString().startsWith(date);
+    },
+    { message: 'Not a calendar date' },
+  );
+
+/** The date in the browser's (or server's) local time, as YYYY-MM-DD. */
+export function toLocalDate(date: Date): string {
+  const pad = (n: number) => String(n).padStart(2, '0');
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
+}
+
+// BPM. Each practice session is logged with a tempo and how it went; the
+// item's current BPM is its newest log, and suggestNextBpm proposes the next.
+
+export const MIN_BPM = 20;
+export const MAX_BPM = 400;
+export const MAX_BPM_STEP = 20;
+export const DEFAULT_BPM_STEP = 5;
+
+export const BPM_RESULTS = ['clean', 'shaky', 'struggled'] as const;
+export type BpmResult = (typeof BPM_RESULTS)[number];
+
+const bpmSchema = z
+  .number('Enter a BPM')
+  .int('BPM must be a whole number')
+  .min(MIN_BPM, `BPM must be at least ${MIN_BPM}`)
+  .max(MAX_BPM, `BPM must be at most ${MAX_BPM}`);
+
+export const bpmLogRequestSchema = z.object({
+  bpm: bpmSchema,
+  result: z.enum(BPM_RESULTS, 'Rate the session: clean, shaky or struggled'),
+  /** When set, the item is also marked done on this local date. */
+  date: localDateSchema.optional(),
+});
+export type BpmLogRequest = z.infer<typeof bpmLogRequestSchema>;
+
+export interface BpmLogResponse {
+  id: string;
+  bpm: number;
+  result: BpmResult;
+  /** ISO 8601. */
+  loggedAt: string;
+}
+
+export interface BpmSuggestion {
+  bpm: number;
+  /**
+   * up: two clean sessions in a row, so one step faster.
+   * hold: clean once or shaky, so the same tempo again.
+   * down: struggled, so one step slower.
+   * back-to-clean: struggled twice in a row, so back to the last clean tempo
+   *   (or a step down, if that's slower).
+   * at-target: clean twice at the target already.
+   */
+  reason: 'up' | 'hold' | 'down' | 'back-to-clean' | 'at-target';
+  /** A short overshoot (+10%) to try before settling at `bpm`. */
+  burstBpm: number;
+}
+
+/** How many of the newest logs suggestNextBpm looks at. */
+export const SUGGESTION_LOG_COUNT = 10;
+
+const clampBpm = (bpm: number) => Math.min(MAX_BPM, Math.max(MIN_BPM, bpm));
+
+/**
+ * The tempo to practise at next, from the newest logs first. Raise the tempo
+ * only after it's clean twice, in smaller steps near the target and never past
+ * it; hold when shaky; back off when struggling.
+ *
+ * Callers pass the newest SUGGESTION_LOG_COUNT logs, so "back to the last
+ * clean tempo" only looks that far back. With no clean session in that window
+ * it drops two steps instead, which suits a tempo that hasn't been clean in a
+ * while anyway.
+ */
+export function suggestNextBpm(
+  logs: readonly { bpm: number; result: string }[],
+  targetBpm: number | null,
+  bpmStep: number,
+): BpmSuggestion | null {
+  const [last, prev] = logs;
+  if (!last) return null;
+
+  const nearTarget = targetBpm !== null && last.bpm >= targetBpm * 0.9;
+  const step = nearTarget ? Math.max(1, Math.round(bpmStep / 2)) : bpmStep;
+
+  let bpm: number;
+  let reason: BpmSuggestion['reason'];
+  if (last.result === 'clean' && prev?.result === 'clean' && prev.bpm >= last.bpm) {
+    if (targetBpm !== null && last.bpm >= targetBpm) {
+      bpm = last.bpm;
+      reason = 'at-target';
+    } else {
+      bpm = targetBpm === null ? last.bpm + step : Math.min(last.bpm + step, targetBpm);
+      reason = 'up';
+    }
+  } else if (last.result === 'struggled' && prev?.result === 'struggled') {
+    // Never less of a drop than a single struggle gives.
+    const clean = logs.find((log) => log.result === 'clean' && log.bpm < last.bpm);
+    bpm = clean ? Math.min(clean.bpm, last.bpm - step) : last.bpm - 2 * step;
+    reason = 'back-to-clean';
+  } else if (last.result === 'struggled') {
+    bpm = last.bpm - step;
+    reason = 'down';
+  } else {
+    bpm = last.bpm;
+    reason = 'hold';
+  }
+
+  bpm = clampBpm(bpm);
+  return { bpm, reason, burstBpm: clampBpm(Math.round(bpm * 1.1)) };
+}
+
 // Practice items.
 
 export const MAX_ITEM_NAME_LENGTH = 100;
@@ -65,6 +186,13 @@ export const itemRequestSchema = z.object({
       `Description must be at most ${MAX_ITEM_DESCRIPTION_LENGTH} characters`,
     )
     .regex(NO_NUL, 'Description contains an invalid character'),
+  // null for an item that isn't practised to a tempo.
+  targetBpm: bpmSchema.nullable(),
+  bpmStep: z
+    .number('Enter a BPM step')
+    .int('BPM step must be a whole number')
+    .min(1, 'BPM step must be at least 1')
+    .max(MAX_BPM_STEP, `BPM step must be at most ${MAX_BPM_STEP}`),
 });
 export type ItemRequest = z.infer<typeof itemRequestSchema>;
 
@@ -72,6 +200,11 @@ export interface ItemResponse {
   id: string;
   name: string;
   description: string;
+  targetBpm: number | null;
+  bpmStep: number;
+  /** The newest logged BPM, or null before the first log. */
+  currentBpm: number | null;
+  suggestion: BpmSuggestion | null;
 }
 
 // Weekly routine. Days are numbered 0–6, Monday first.
@@ -104,6 +237,14 @@ export interface RoutineDayResponse {
 
 /** Always seven days, Monday first. */
 export type RoutineResponse = RoutineDayResponse[];
+
+// Today's session. An item is marked done per local date.
+
+export interface DayCompletionsResponse {
+  date: string;
+  /** The items marked done that day. */
+  itemIds: string[];
+}
 
 export interface ErrorResponse {
   error: string;

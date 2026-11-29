@@ -4,7 +4,11 @@ import { client, EMAIL, signUp } from '../../test/helpers.js';
 import { auth } from '../auth/auth.js';
 import { prisma } from '../db.js';
 
-const ITEM = { name: 'Spider exercise', description: 'Chromatic, all strings' };
+// For items that aren't practised to a tempo.
+const NO_BPM = { targetBpm: null, bpmStep: 5 };
+const ITEM = { name: 'Spider exercise', description: 'Chromatic, all strings', ...NO_BPM };
+// What a response adds to the request fields before any BPM is logged.
+const UNLOGGED = { currentBpm: null, suggestion: null };
 
 async function loggedIn(email = EMAIL) {
   const agent = client();
@@ -66,7 +70,7 @@ describe('POST /api/items', () => {
     const res = await agent.post('/api/items').send(ITEM);
 
     expect(res.status).toBe(201);
-    expect(res.body).toEqual({ id: expect.any(String), ...ITEM });
+    expect(res.body).toEqual({ id: expect.any(String), ...ITEM, ...UNLOGGED });
     const stored = await prisma.practiceItem.findUniqueOrThrow({
       where: { id: res.body.id },
       include: { user: true },
@@ -76,13 +80,15 @@ describe('POST /api/items', () => {
 
   it('trims the name and description', async () => {
     const agent = await loggedIn();
-    const res = await agent.post('/api/items').send({ name: '  Scales ', description: ' Major ' });
-    expect(res.body).toMatchObject({ name: 'Scales', description: 'Major' });
+    const res = await agent
+      .post('/api/items')
+      .send({ name: '  Scales ', description: ' Major ', ...NO_BPM });
+    expect(res.body).toMatchObject({ name: 'Scales', description: 'Major', ...NO_BPM });
   });
 
   it('accepts an empty description', async () => {
     const agent = await loggedIn();
-    const res = await agent.post('/api/items').send({ name: 'Scales', description: '' });
+    const res = await agent.post('/api/items').send({ name: 'Scales', description: '', ...NO_BPM });
     expect(res.status).toBe(201);
     expect(res.body.description).toBe('');
   });
@@ -94,13 +100,24 @@ describe('POST /api/items', () => {
   });
 
   it.each([
-    ['a blank name', { name: '   ', description: '' }],
-    ['a name over 100 characters', { name: 'x'.repeat(101), description: '' }],
-    ['a description over 280 characters', { name: 'Scales', description: 'x'.repeat(281) }],
-    ['a missing description', { name: 'Scales' }],
-    ['a missing name', { description: '' }],
-    ['a NUL character in the name', { name: 'a\u0000b', description: '' }],
-    ['a NUL character in the description', { name: 'Scales', description: 'a\u0000b' }],
+    ['a blank name', { name: '   ', description: '', ...NO_BPM }],
+    ['a name over 100 characters', { name: 'x'.repeat(101), description: '', ...NO_BPM }],
+    [
+      'a description over 280 characters',
+      { name: 'Scales', description: 'x'.repeat(281), ...NO_BPM },
+    ],
+    ['a missing description', { name: 'Scales', ...NO_BPM }],
+    ['a missing name', { description: '', ...NO_BPM }],
+    ['a NUL character in the name', { name: 'a\u0000b', description: '', ...NO_BPM }],
+    ['a NUL character in the description', { name: 'Scales', description: 'a\u0000b', ...NO_BPM }],
+    ['a missing targetBpm', { name: 'Scales', description: '', bpmStep: 5 }],
+    ['a missing bpmStep', { name: 'Scales', description: '', targetBpm: null }],
+    ['a target below 20', { ...ITEM, targetBpm: 19 }],
+    ['a target above 400', { ...ITEM, targetBpm: 401 }],
+    ['a fractional target', { ...ITEM, targetBpm: 120.5 }],
+    ['a target as a string', { ...ITEM, targetBpm: '120' }],
+    ['a step of 0', { ...ITEM, bpmStep: 0 }],
+    ['a step above 20', { ...ITEM, bpmStep: 21 }],
   ])('rejects %s', async (_label, body) => {
     const agent = await loggedIn();
     const res = await agent.post('/api/items').send(body);
@@ -109,11 +126,18 @@ describe('POST /api/items', () => {
     expect(await prisma.practiceItem.count()).toBe(0);
   });
 
+  it('stores a target BPM and step', async () => {
+    const agent = await loggedIn();
+    const res = await agent.post('/api/items').send({ ...ITEM, targetBpm: 160, bpmStep: 2 });
+    expect(res.status).toBe(201);
+    expect(res.body).toMatchObject({ targetBpm: 160, bpmStep: 2, ...UNLOGGED });
+  });
+
   it('accepts a name and description at the limits', async () => {
     const agent = await loggedIn();
     const res = await agent
       .post('/api/items')
-      .send({ name: 'x'.repeat(100), description: 'x'.repeat(280) });
+      .send({ name: 'x'.repeat(100), description: 'x'.repeat(280), ...NO_BPM });
     expect(res.status).toBe(201);
   });
 
@@ -147,16 +171,19 @@ describe('POST /api/items', () => {
 describe('GET /api/items', () => {
   it('lists only your own items, newest first', async () => {
     const other = await loggedIn('other@example.com');
-    await other.post('/api/items').send({ name: 'Not mine', description: '' }).expect(201);
+    await other
+      .post('/api/items')
+      .send({ name: 'Not mine', description: '', ...NO_BPM })
+      .expect(201);
 
     const agent = await loggedIn();
     const { body: older } = await agent
       .post('/api/items')
-      .send({ name: 'Older', description: '' })
+      .send({ name: 'Older', description: '', ...NO_BPM })
       .expect(201);
     const { body: newer } = await agent
       .post('/api/items')
-      .send({ name: 'Newer', description: '' })
+      .send({ name: 'Newer', description: '', ...NO_BPM })
       .expect(201);
     // Set apart explicitly: both could land in the same millisecond.
     await prisma.practiceItem.update({
@@ -184,10 +211,16 @@ describe('PUT /api/items/:id', () => {
 
     const res = await agent
       .put(`/api/items/${item.id}`)
-      .send({ name: ' Renamed ', description: '' });
+      .send({ name: ' Renamed ', description: '', ...NO_BPM });
 
     expect(res.status).toBe(200);
-    expect(res.body).toEqual({ id: item.id, name: 'Renamed', description: '' });
+    expect(res.body).toEqual({
+      id: item.id,
+      name: 'Renamed',
+      description: '',
+      ...NO_BPM,
+      ...UNLOGGED,
+    });
     const list = await agent.get('/api/items');
     expect(list.body).toEqual([res.body]);
   });
@@ -196,7 +229,9 @@ describe('PUT /api/items/:id', () => {
     const agent = await loggedIn();
     const { body: item } = await agent.post('/api/items').send(ITEM).expect(201);
 
-    const res = await agent.put(`/api/items/${item.id}`).send({ name: 'No description' });
+    const res = await agent
+      .put(`/api/items/${item.id}`)
+      .send({ name: 'No description', ...NO_BPM });
 
     expect(res.status).toBe(400);
     const list = await agent.get('/api/items');
@@ -217,7 +252,7 @@ describe('PUT /api/items/:id', () => {
     const agent = await loggedIn();
     const res = await agent
       .put(`/api/items/${item.id}`)
-      .send({ name: 'Stolen', description: 'Stolen' });
+      .send({ name: 'Stolen', description: 'Stolen', ...NO_BPM });
 
     expect(res.status).toBe(404);
     const list = await owner.get('/api/items');

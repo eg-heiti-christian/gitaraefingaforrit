@@ -8,10 +8,10 @@ import {
 } from '@practice/shared';
 import { prisma } from '../db.js';
 import { parseBody, sendNotFound } from '../http.js';
-import { itemFields } from '../items/items.js';
+import { itemSelect, toItemResponses } from '../items/items.js';
 import { withRetry } from '../retry.js';
 
-const entryFields = { day: true, item: { select: itemFields } } as const;
+const entryFields = { day: true, item: { select: itemSelect } } as const;
 
 /** The day index 0–6 from a route parameter, or null. */
 function parseDay(param: string): number | null {
@@ -30,7 +30,7 @@ function replaceDay(userId: string, day: number, itemIds: string[]) {
     // Checks ownership and fetches what the response needs in one query.
     const owned = await tx.practiceItem.findMany({
       where: { userId, id: { in: itemIds } },
-      select: itemFields,
+      select: itemSelect,
     });
     if (owned.length !== itemIds.length) return null;
 
@@ -38,7 +38,8 @@ function replaceDay(userId: string, day: number, itemIds: string[]) {
     await tx.routineEntry.createMany({
       data: itemIds.map((itemId, position) => ({ userId, itemId, day, position })),
     });
-    const byId = new Map(owned.map((item) => [item.id, item]));
+    const responses = await toItemResponses(tx, userId, owned);
+    const byId = new Map(responses.map((item) => [item.id, item]));
     return itemIds.flatMap((id) => byId.get(id) ?? []);
   });
 }
@@ -46,13 +47,22 @@ function replaceDay(userId: string, day: number, itemIds: string[]) {
 export const routineRouter = Router();
 
 routineRouter.get('/', async (_req, res) => {
+  const userId = res.locals.user.id;
   const entries = await prisma.routineEntry.findMany({
-    where: { userId: res.locals.user.id },
+    where: { userId },
     orderBy: [{ day: 'asc' }, { position: 'asc' }],
     select: entryFields,
   });
   const routine: RoutineResponse = DAYS.map((_name, day) => ({ day, items: [] }));
-  for (const entry of entries) routine[entry.day]?.items.push(entry.item);
+  const items = await toItemResponses(
+    prisma,
+    userId,
+    entries.map((entry) => entry.item),
+  );
+  entries.forEach((entry, index) => {
+    const item = items[index];
+    if (item) routine[entry.day]?.items.push(item);
+  });
   res.json(routine);
 });
 

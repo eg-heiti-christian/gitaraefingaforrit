@@ -6,12 +6,13 @@ import ItemList from './ItemList';
 import LoginForm from './LoginForm';
 import RoutinePage from './RoutinePage';
 import SignupForm from './SignupForm';
+import TodayPage from './TodayPage';
 
 export default function App() {
   const me = useMe();
   const logout = useLogout();
   const [authView, setAuthView] = useState<'login' | 'signup'>('login');
-  const [view, setView] = useState<'routine' | 'items'>('routine');
+  const [view, setView] = useState<'today' | 'routine' | 'items'>('today');
   // The week grid needs room; everything else reads best narrow.
   const wide = me.data && view === 'routine';
 
@@ -52,6 +53,7 @@ export default function App() {
             <nav className="mt-6 flex gap-2" aria-label="Sections">
               {(
                 [
+                  ['today', 'Today'],
                   ['routine', 'Routine'],
                   ['items', 'Items'],
                 ] as const
@@ -68,11 +70,9 @@ export default function App() {
                 </button>
               ))}
             </nav>
-            {view === 'routine' ? (
-              <RoutinePage userId={me.data.id} />
-            ) : (
-              <ItemList userId={me.data.id} />
-            )}
+            {view === 'today' && <TodayPage userId={me.data.id} />}
+            {view === 'routine' && <RoutinePage userId={me.data.id} />}
+            {view === 'items' && <ItemList userId={me.data.id} />}
             <SystemStatus />
           </>
         )}

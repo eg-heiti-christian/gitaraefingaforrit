@@ -1,5 +1,8 @@
 import { createAuthClient } from 'better-auth/client';
 import type {
+  BpmLogRequest,
+  BpmLogResponse,
+  DayCompletionsResponse,
   ErrorResponse,
   HealthResponse,
   ItemRequest,
@@ -48,6 +51,24 @@ export const updateItem = (id: string, body: ItemRequest) =>
 
 export const deleteItem = (id: string) =>
   request<void>(`/api/items/${encodeURIComponent(id)}`, { method: 'DELETE' });
+
+const bpmPath = (itemId: string) => `/api/items/${encodeURIComponent(itemId)}/bpm`;
+
+export const fetchBpmLog = (itemId: string) => request<BpmLogResponse[]>(bpmPath(itemId));
+
+export const logBpm = (itemId: string, body: BpmLogRequest) =>
+  request<BpmLogResponse>(bpmPath(itemId), jsonBody('POST', body));
+
+export const deleteBpmLog = (itemId: string, logId: string) =>
+  request<void>(`${bpmPath(itemId)}/${encodeURIComponent(logId)}`, { method: 'DELETE' });
+
+export const fetchCompletions = (date: string) =>
+  request<DayCompletionsResponse>(`/api/completions/${encodeURIComponent(date)}`);
+
+export const setDone = (date: string, itemId: string, done: boolean) =>
+  request<void>(`/api/completions/${encodeURIComponent(date)}/${encodeURIComponent(itemId)}`, {
+    method: done ? 'PUT' : 'DELETE',
+  });
 
 export const fetchRoutine = () => request<RoutineResponse>('/api/routine');
 

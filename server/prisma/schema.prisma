@@ -25,6 +25,8 @@ model User {
   accounts      Account[]
   practiceItems PracticeItem[]
   routineEntries RoutineEntry[]
+  bpmLogs       BpmLog[]
+  completions   PracticeCompletion[]
 }
 
 // `token` is the session cookie value.
@@ -79,11 +81,15 @@ model PracticeItem {
   id          String   @id @default(cuid())
   name        String
   description String   @default("")
+  targetBpm   Int?
+  bpmStep     Int      @default(5)
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
   userId      String
   user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
   routineEntries RoutineEntry[]
+  bpmLogs     BpmLog[]
+  completions PracticeCompletion[]
 
   // Matches the list query: filter by owner, newest first.
   @@index([userId, createdAt, id])
@@ -103,4 +109,36 @@ model RoutineEntry {
   @@unique([itemId, day])
   // Matches the routine query: filter by owner, ordered by day then position.
   @@index([userId, day, position])
+}
+
+// One logged practice session at a tempo. The item's current BPM is its newest
+// log's bpm. `result` is "clean", "shaky" or "struggled" (checked by zod).
+model BpmLog {
+  id       String       @id @default(cuid())
+  bpm      Int
+  result   String
+  loggedAt DateTime     @default(now())
+  userId   String
+  user     User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  itemId   String
+  item     PracticeItem @relation(fields: [itemId], references: [id], onDelete: Cascade)
+
+  // Matches the history query and the newest-logs select: by item, in time order.
+  @@index([itemId, loggedAt, id])
+}
+
+// An item marked done on one day. `date` is the user's local calendar date as
+// YYYY-MM-DD, sent by the client, so "today" follows their timezone.
+model PracticeCompletion {
+  id        String       @id @default(cuid())
+  date      String
+  createdAt DateTime     @default(now())
+  userId    String
+  user      User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  itemId    String
+  item      PracticeItem @relation(fields: [itemId], references: [id], onDelete: Cascade)
+
+  @@unique([itemId, date])
+  // Matches the day query: filter by owner and date.
+  @@index([userId, date])
 }
