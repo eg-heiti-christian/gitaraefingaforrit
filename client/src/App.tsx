@@ -6,6 +6,7 @@ import ItemList from './ItemList';
 import LoginForm from './LoginForm';
 import RoutinePage from './RoutinePage';
 import SignupForm from './SignupForm';
+import { pauseTabPlayback } from './TabView';
 import TodayPage from './TodayPage';
 
 export default function App() {
@@ -60,7 +61,12 @@ export default function App() {
               ).map(([key, label]) => (
                 <button
                   key={key}
-                  onClick={() => setView(key)}
+                  onClick={() => {
+                    // Today stays mounted while hidden; its tab shouldn't keep
+                    // playing with the controls out of sight.
+                    if (key !== view) pauseTabPlayback();
+                    setView(key);
+                  }}
                   aria-current={view === key ? 'page' : undefined}
                   className={`rounded-md px-3 py-1 text-sm font-medium ${
                     view === key ? 'bg-zinc-700 text-zinc-100' : 'text-zinc-400 hover:text-zinc-100'
@@ -70,7 +76,11 @@ export default function App() {
                 </button>
               ))}
             </nav>
-            {view === 'today' && <TodayPage userId={me.data.id} />}
+            {/* Hidden rather than unmounted, so practice timers keep running
+                (and chime) while another view is open. */}
+            <div hidden={view !== 'today'}>
+              <TodayPage userId={me.data.id} />
+            </div>
             {view === 'routine' && <RoutinePage userId={me.data.id} />}
             {view === 'items' && <ItemList userId={me.data.id} />}
             <SystemStatus />

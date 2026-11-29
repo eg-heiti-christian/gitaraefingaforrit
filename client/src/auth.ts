@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
 import type { UserResponse } from '@practice/shared';
 import { fetchMe, login, logout, signup } from './api';
+import { flushPracticeTime } from './practiceTime';
 
 export const meQueryKey = ['me'] as const;
 
@@ -71,7 +72,11 @@ export function useSignup() {
 export function useLogout() {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: logout,
+    // Running timers' time is saved first, while the session still exists.
+    mutationFn: async () => {
+      await flushPracticeTime();
+      await logout();
+    },
     onSuccess: () => clearSession(queryClient),
   });
 }

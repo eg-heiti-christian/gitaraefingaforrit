@@ -16,7 +16,10 @@ const nameKey = (name: string) => name.normalize('NFC').trim().toLowerCase();
 
 /** The drill as the API would store it; throws naming the drill if it's invalid. */
 function parseDrill(drill: Drill, index: number) {
-  const item = itemRequestSchema.safeParse(drill);
+  const item = itemRequestSchema.safeParse({
+    ...drill,
+    practiceMinutes: drill.practiceMinutes ?? null,
+  });
   const tab = tabRequestSchema.safeParse({ tab: drill.tab });
   if (item.success && tab.success) return { ...item.data, tab: tab.data.tab };
 

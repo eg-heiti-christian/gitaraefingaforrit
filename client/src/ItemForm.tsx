@@ -7,6 +7,7 @@ import {
   MIN_BPM,
   MAX_ITEM_DESCRIPTION_LENGTH,
   MAX_ITEM_NAME_LENGTH,
+  MAX_PRACTICE_MINUTES,
   type ItemRequest,
 } from '@practice/shared';
 import Field from './Field';
@@ -34,6 +35,9 @@ export default function ItemForm({
   // Kept as typed, so the fields can be cleared; parsed on submit.
   const [targetBpm, setTargetBpm] = useState(initial?.targetBpm?.toString() ?? '');
   const [bpmStep, setBpmStep] = useState(String(initial?.bpmStep ?? DEFAULT_BPM_STEP));
+  const [practiceMinutes, setPracticeMinutes] = useState(
+    initial?.practiceMinutes?.toString() ?? '',
+  );
   const [validationError, setValidationError] = useState<string | null>(null);
 
   function handleSubmit(event: FormEvent) {
@@ -43,6 +47,7 @@ export default function ItemForm({
       description,
       targetBpm: targetBpm.trim() === '' ? null : Number(targetBpm),
       bpmStep: Number(bpmStep),
+      practiceMinutes: practiceMinutes.trim() === '' ? null : Number(practiceMinutes),
     });
     if (!parsed.success) {
       setValidationError(parsed.error.issues[0]?.message ?? 'Invalid item');
@@ -95,6 +100,17 @@ export default function ItemForm({
           onChange={(e) => setBpmStep(e.target.value)}
         />
       </div>
+      <Field
+        label="Practice minutes"
+        hint="Optional. The timer counts down from it; leave empty for a stopwatch."
+        type="number"
+        inputMode="numeric"
+        min={1}
+        max={MAX_PRACTICE_MINUTES}
+        step={1}
+        value={practiceMinutes}
+        onChange={(e) => setPracticeMinutes(e.target.value)}
+      />
 
       {error && (
         <p role="alert" className="text-sm text-red-400">

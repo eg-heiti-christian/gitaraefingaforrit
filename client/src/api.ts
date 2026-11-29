@@ -3,11 +3,14 @@ import type {
   BpmLogRequest,
   BpmLogResponse,
   DayCompletionsResponse,
+  DayPracticeTimeResponse,
   ErrorResponse,
   HealthResponse,
   ItemRequest,
   ItemResponse,
   LoginRequest,
+  PracticeTimeAddRequest,
+  PracticeTimeResponse,
   RoutineDayRequest,
   RoutineDayResponse,
   RoutineResponse,
@@ -77,6 +80,23 @@ export const fetchCompletions = (date: string) =>
 export const setDone = (date: string, itemId: string, done: boolean) =>
   request<void>(`/api/completions/${encodeURIComponent(date)}/${encodeURIComponent(itemId)}`, {
     method: done ? 'PUT' : 'DELETE',
+  });
+
+const practiceTimePath = (date: string) => `/api/practice-time/${encodeURIComponent(date)}`;
+
+export const fetchPracticeTime = (date: string) =>
+  request<DayPracticeTimeResponse>(practiceTimePath(date));
+
+/** With keepalive, the request still lands if the page is closing. */
+export const addPracticeTime = (
+  date: string,
+  itemId: string,
+  body: PracticeTimeAddRequest,
+  keepalive = false,
+) =>
+  request<PracticeTimeResponse>(`${practiceTimePath(date)}/${encodeURIComponent(itemId)}`, {
+    ...jsonBody('POST', body),
+    keepalive,
   });
 
 export const fetchRoutine = () => request<RoutineResponse>('/api/routine');

@@ -22,6 +22,11 @@ const MAX_PLAYBACK_SPEED = 8;
 // The player that's playing, so starting another one pauses it.
 let playingApi: AlphaTabApi | null = null;
 
+/** Pauses whichever tab is playing, e.g. when its view is hidden. */
+export function pauseTabPlayback() {
+  playingApi?.pause();
+}
+
 /** Readable lines for an alphaTab error: its alphaTex syntax errors if it has them. */
 function errorLines(error: TexError): string[] {
   const lines = [...(error.iterateDiagnostics?.() ?? [])]
@@ -125,7 +130,9 @@ export default function TabView({ tex, player = false, bpm = null }: TabViewProp
   const bpmText = typedBpm ?? defaultBpm?.toString() ?? '';
   const playBpm = Number(bpmText);
   // Within the app's BPM limits and the speeds alphaTab can play this tab at.
-  const minBpm = scoreTempo ? Math.max(MIN_BPM, Math.ceil(scoreTempo * MIN_PLAYBACK_SPEED)) : MIN_BPM;
+  const minBpm = scoreTempo
+    ? Math.max(MIN_BPM, Math.ceil(scoreTempo * MIN_PLAYBACK_SPEED))
+    : MIN_BPM;
   const maxBpm = scoreTempo
     ? Math.min(MAX_BPM, Math.floor(scoreTempo * MAX_PLAYBACK_SPEED))
     : MAX_BPM;

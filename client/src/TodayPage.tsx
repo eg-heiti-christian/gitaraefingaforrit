@@ -1,6 +1,9 @@
+import { useState } from 'react';
 import { DAYS, type ItemResponse } from '@practice/shared';
 import BpmPanel from './BpmPanel';
 import { useCompletions, useSetDone } from './completions';
+import PracticeTimer from './PracticeTimer';
+import { formatPracticeTime, usePracticeTime } from './practiceTime';
 import { useRoutine, useToday } from './routine';
 import TabPanel from './TabPanel';
 
@@ -12,8 +15,16 @@ export default function TodayPage({ userId }: { userId: string }) {
   const routine = useRoutine(userId);
   const completions = useCompletions(userId, date);
   const setDone = useSetDone(userId, date);
+  const practiceTime = usePracticeTime(userId, date);
+  // The item whose timer last started; starting another pauses it.
+  const [timingItemId, setTimingItemId] = useState<string | null>(null);
 
   const items = routine.data?.[day]?.items ?? [];
+  const secondsByItem = new Map(
+    practiceTime.data?.items.map((entry) => [entry.itemId, entry.seconds]),
+  );
+  // Only today's routine items count towards the day's total.
+  const totalSeconds = items.reduce((sum, item) => sum + (secondsByItem.get(item.id) ?? 0), 0);
   const doneIds = new Set(completions.data?.itemIds);
   const doneCount = items.filter((item) => doneIds.has(item.id)).length;
   // Noon, so the formatted date can't slip a day in any timezone.
@@ -29,6 +40,11 @@ export default function TodayPage({ userId }: { userId: string }) {
           </p>
         )}
       </div>
+      {totalSeconds > 0 && (
+        <p className="mt-1 text-sm text-zinc-400 tabular-nums">
+          {formatPracticeTime(totalSeconds)} practised today
+        </p>
+      )}
 
       {items.length > 0 && completions.data && (
         <div
@@ -78,6 +94,9 @@ export default function TodayPage({ userId }: { userId: string }) {
               item={item}
               done={doneIds.has(item.id)}
               onDoneChange={(done) => setDone.mutate({ itemId: item.id, done })}
+              savedSeconds={secondsByItem.get(item.id) ?? 0}
+              timing={timingItemId === item.id}
+              onTimerStart={() => setTimingItemId(item.id)}
             />
           ))}
         </ol>
@@ -92,9 +111,21 @@ type TodayItemProps = {
   item: ItemResponse;
   done: boolean;
   onDoneChange: (done: boolean) => void;
+  savedSeconds: number;
+  timing: boolean;
+  onTimerStart: () => void;
 };
 
-function TodayItem({ userId, date, item, done, onDoneChange }: TodayItemProps) {
+function TodayItem({
+  userId,
+  date,
+  item,
+  done,
+  onDoneChange,
+  savedSeconds,
+  timing,
+  onTimerStart,
+}: TodayItemProps) {
   return (
     <li className="py-3">
       <label className="flex cursor-pointer items-start gap-3">
@@ -117,6 +148,14 @@ function TodayItem({ userId, date, item, done, onDoneChange }: TodayItemProps) {
           )}
         </span>
       </label>
+      <PracticeTimer
+        userId={userId}
+        date={date}
+        item={item}
+        savedSeconds={savedSeconds}
+        active={timing}
+        onStart={onTimerStart}
+      />
       <BpmPanel userId={userId} item={item} logDate={date} />
       <TabPanel userId={userId} item={item} />
     </li>

@@ -4,7 +4,14 @@
 
 import type { ItemRequest } from '@practice/shared';
 
-export type Drill = ItemRequest & { tab: string };
+/**
+ * A starter item. seedDrills saves one without practiceMinutes as a stopwatch;
+ * STARTER_ITEMS fills in a default unless a drill sets its own, null included.
+ */
+export type Drill = Omit<ItemRequest, 'practiceMinutes'> & {
+  practiceMinutes?: number | null;
+  tab: string;
+};
 
 export const DRILLS: readonly Drill[] = [
   {

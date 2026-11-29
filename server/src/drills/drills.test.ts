@@ -46,6 +46,7 @@ describe('STARTER_ITEMS', () => {
         description: drill.description,
         targetBpm: drill.targetBpm,
         bpmStep: drill.bpmStep,
+        practiceMinutes: drill.practiceMinutes,
       });
       expect(tabRequestSchema.parse({ tab: drill.tab }).tab).toBe(drill.tab);
     },
@@ -69,6 +70,10 @@ describe('STARTER_ITEMS', () => {
   });
 });
 
+it('STARTER_ITEMS all have practice minutes', () => {
+  expect(STARTER_ITEMS.every((item) => typeof item.practiceMinutes === 'number')).toBe(true);
+});
+
 describe('seedDrills', () => {
   beforeEach(async () => {
     // Items cascade.
@@ -86,6 +91,26 @@ describe('seedDrills', () => {
     const items = res.body as ItemResponse[];
     expect(items.map((item) => item.name)).toEqual(STARTER_ITEMS.map((d) => d.name));
     expect(items.map((item) => item.hasTab)).toEqual(STARTER_ITEMS.map((d) => d.tab !== ''));
+  });
+
+  it('saves practice minutes, and a drill without them as a stopwatch', async () => {
+    const user = await createUser('player@example.com');
+    const [first, second] = DRILLS;
+    await seedDrills(user.id, [
+      { ...first!, practiceMinutes: 7 },
+      { ...second!, practiceMinutes: undefined },
+    ]);
+
+    const items = await prisma.practiceItem.findMany({
+      where: { userId: user.id },
+      select: { name: true, practiceMinutes: true },
+    });
+    expect(items).toEqual(
+      expect.arrayContaining([
+        { name: first!.name, practiceMinutes: 7 },
+        { name: second!.name, practiceMinutes: null },
+      ]),
+    );
   });
 
   it('matches names whatever the Unicode form of an accent', async () => {

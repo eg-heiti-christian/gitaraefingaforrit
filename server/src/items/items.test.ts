@@ -5,7 +5,7 @@ import { auth } from '../auth/auth.js';
 import { prisma } from '../db.js';
 
 // For items that aren't practised to a tempo.
-const NO_BPM = { targetBpm: null, bpmStep: 5 };
+const NO_BPM = { targetBpm: null, bpmStep: 5, practiceMinutes: null };
 const ITEM = { name: 'Spider exercise', description: 'Chromatic, all strings', ...NO_BPM };
 // What a response adds to the request fields before any BPM or tab.
 const UNLOGGED = { currentBpm: null, suggestion: null, hasTab: false };
@@ -110,8 +110,15 @@ describe('POST /api/items', () => {
     ['a missing name', { description: '', ...NO_BPM }],
     ['a NUL character in the name', { name: 'a\u0000b', description: '', ...NO_BPM }],
     ['a NUL character in the description', { name: 'Scales', description: 'a\u0000b', ...NO_BPM }],
-    ['a missing targetBpm', { name: 'Scales', description: '', bpmStep: 5 }],
-    ['a missing bpmStep', { name: 'Scales', description: '', targetBpm: null }],
+    ['a missing targetBpm', { name: 'Scales', description: '', bpmStep: 5, practiceMinutes: null }],
+    [
+      'a missing bpmStep',
+      { name: 'Scales', description: '', targetBpm: null, practiceMinutes: null },
+    ],
+    ['a missing practiceMinutes', { name: 'Scales', description: '', targetBpm: null, bpmStep: 5 }],
+    ['practice minutes of 0', { ...ITEM, practiceMinutes: 0 }],
+    ['practice minutes above 120', { ...ITEM, practiceMinutes: 121 }],
+    ['fractional practice minutes', { ...ITEM, practiceMinutes: 2.5 }],
     ['a target below 20', { ...ITEM, targetBpm: 19 }],
     ['a target above 400', { ...ITEM, targetBpm: 401 }],
     ['a fractional target', { ...ITEM, targetBpm: 120.5 }],
@@ -131,6 +138,19 @@ describe('POST /api/items', () => {
     const res = await agent.post('/api/items').send({ ...ITEM, targetBpm: 160, bpmStep: 2 });
     expect(res.status).toBe(201);
     expect(res.body).toMatchObject({ targetBpm: 160, bpmStep: 2, ...UNLOGGED });
+  });
+
+  it('stores practice minutes, and clears them on update', async () => {
+    const agent = await loggedIn();
+    const res = await agent.post('/api/items').send({ ...ITEM, practiceMinutes: 120 });
+    expect(res.status).toBe(201);
+    expect(res.body).toMatchObject({ practiceMinutes: 120 });
+
+    const updated = await agent
+      .put(`/api/items/${res.body.id}`)
+      .send({ ...ITEM, practiceMinutes: null })
+      .expect(200);
+    expect(updated.body).toMatchObject({ practiceMinutes: null });
   });
 
   it('accepts a name and description at the limits', async () => {
