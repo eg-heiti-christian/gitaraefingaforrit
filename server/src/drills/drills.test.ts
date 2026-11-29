@@ -56,13 +56,15 @@ describe('STARTER_ITEMS', () => {
   )('%s has tab that parses, at its target tempo, with full bars', (_, drill) => {
     const score = parseTab(drill.tab);
     expect(score.tempo).toBe(drill.targetBpm);
-    const bars = score.tracks[0]!.staves[0]!.bars;
-    for (const [i, bar] of bars.entries()) {
-      const beats = bar.voices[0]!.beats;
-      const last = beats[beats.length - 1]!;
-      expect(last.playbackStart + last.playbackDuration, `bar ${i + 1}`).toBe(
-        score.masterBars[i]!.calculateDuration(),
-      );
+    // Every voice that has notes fills its bar exactly.
+    const bars = score.tracks.flatMap((track) => track.staves.flatMap((staff) => staff.bars));
+    for (const bar of bars) {
+      for (const voice of bar.voices.filter((v) => !v.isEmpty)) {
+        const last = voice.beats[voice.beats.length - 1]!;
+        expect(last.playbackStart + last.playbackDuration, `bar ${bar.index + 1}`).toBe(
+          bar.masterBar.calculateDuration(),
+        );
+      }
     }
   });
 });

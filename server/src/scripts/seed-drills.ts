@@ -1,5 +1,7 @@
-// Adds the starter drills and solos (src/drills/) to an account. Safe to run
-// again: only drills the account doesn't have yet, by name, are added.
+// Adds the starter drills and solos (src/drills/) to an account. Rerunning
+// adds only items whose name (ignoring case) the account doesn't have, and
+// never changes existing items, but a seeded item you deleted or renamed
+// counts as missing and is added again.
 // Run from the repo root: npm run seed:drills -- you@example.com
 import { createInterface } from 'node:readline/promises';
 import { prisma } from '../db.js';
