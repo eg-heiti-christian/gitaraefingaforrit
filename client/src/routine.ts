@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import type { ItemResponse, RoutineResponse } from '@practice/shared';
+import { toLocalDate, type ItemResponse, type RoutineResponse } from '@practice/shared';
 import { fetchRoutine, setRoutineDay } from './api';
 
 // Keyed on the user too, so one account's cached routine never shows for another.
@@ -10,14 +10,22 @@ export function useRoutine(userId: string) {
   return useQuery({ queryKey: [...allRoutineKey, userId], queryFn: fetchRoutine });
 }
 
-/** The day today, 0 = Monday, in the browser's local time. */
-const todayIndex = () => (new Date().getDay() + 6) % 7;
+/** Today in the browser's local time: `day` 0 = Monday, and `date` as YYYY-MM-DD. */
+function currentDay() {
+  const now = new Date();
+  return { day: (now.getDay() + 6) % 7, date: toLocalDate(now) };
+}
 
-/** Today's index, updated at midnight and when the tab becomes visible again. */
-export function useTodayIndex() {
-  const [today, setToday] = useState(todayIndex);
+/** Today, updated at midnight and when the tab becomes visible again. */
+export function useToday() {
+  const [today, setToday] = useState(currentDay);
   useEffect(() => {
-    const update = () => setToday(todayIndex());
+    // Keeps the same object while the date is unchanged, so nothing re-renders.
+    const update = () =>
+      setToday((previous) => {
+        const next = currentDay();
+        return next.date === previous.date ? previous : next;
+      });
     let timer: ReturnType<typeof setTimeout>;
     // Reschedules every time it fires, even if the day hasn't changed (the
     // timer fired early or the clock moved), so it never stops checking.
@@ -42,6 +50,9 @@ export function useTodayIndex() {
   }, []);
   return today;
 }
+
+/** Today's index, 0 = Monday. */
+export const useTodayIndex = () => useToday().day;
 
 /** The day's next list, or the same array to leave it unchanged. */
 type Change = (items: ItemResponse[]) => ItemResponse[];

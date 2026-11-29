@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { BpmLogRequest, BpmResult, ItemResponse } from '@practice/shared';
 import { deleteBpmLog, fetchBpmLog, logBpm } from './api';
+import { allCompletionsKey } from './completions';
 import { useInvalidateItems } from './items';
 
 // Keyed on the user too, so one account's cached history never shows for another.
@@ -23,11 +24,23 @@ function useInvalidateBpm(itemId: string) {
     Promise.all([queryClient.invalidateQueries({ queryKey: bpmKey(itemId) }), invalidateItems()]);
 }
 
-export function useLogBpm(itemId: string) {
+/**
+ * Logs a session. With `date`, the item is also marked done on that day, so
+ * the day's completions are refetched, unless a tick is still saving: its own
+ * refetch follows when it settles, and one now could undo it on screen.
+ */
+export function useLogBpm(itemId: string, date?: string) {
+  const queryClient = useQueryClient();
   const invalidate = useInvalidateBpm(itemId);
   return useMutation({
-    mutationFn: (body: BpmLogRequest) => logBpm(itemId, body),
-    onSettled: invalidate,
+    mutationFn: (body: Omit<BpmLogRequest, 'date'>) => logBpm(itemId, { ...body, date }),
+    onSettled: () =>
+      Promise.all([
+        invalidate(),
+        date &&
+          queryClient.isMutating({ mutationKey: allCompletionsKey }) === 0 &&
+          queryClient.invalidateQueries({ queryKey: allCompletionsKey }),
+      ]),
   });
 }
 

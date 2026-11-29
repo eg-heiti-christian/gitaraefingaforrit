@@ -40,6 +40,26 @@ export interface UserResponse {
   name: string;
 }
 
+// Calendar dates, as YYYY-MM-DD in the user's local time.
+
+/** A real calendar date in YYYY-MM-DD form. */
+export const localDateSchema = z
+  .string()
+  .regex(/^\d{4}-\d{2}-\d{2}$/, 'Dates are YYYY-MM-DD')
+  .refine(
+    (date) => {
+      const parsed = new Date(`${date}T00:00:00Z`);
+      return !Number.isNaN(parsed.getTime()) && parsed.toISOString().startsWith(date);
+    },
+    { message: 'Not a calendar date' },
+  );
+
+/** The date in the browser's (or server's) local time, as YYYY-MM-DD. */
+export function toLocalDate(date: Date): string {
+  const pad = (n: number) => String(n).padStart(2, '0');
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
+}
+
 // BPM. Each practice session is logged with a tempo and how it went; the
 // item's current BPM is its newest log, and suggestNextBpm proposes the next.
 
@@ -60,6 +80,8 @@ const bpmSchema = z
 export const bpmLogRequestSchema = z.object({
   bpm: bpmSchema,
   result: z.enum(BPM_RESULTS, 'Rate the session: clean, shaky or struggled'),
+  /** When set, the item is also marked done on this local date. */
+  date: localDateSchema.optional(),
 });
 export type BpmLogRequest = z.infer<typeof bpmLogRequestSchema>;
 
@@ -213,6 +235,14 @@ export interface RoutineDayResponse {
 
 /** Always seven days, Monday first. */
 export type RoutineResponse = RoutineDayResponse[];
+
+// Today's session. An item is marked done per local date.
+
+export interface DayCompletionsResponse {
+  date: string;
+  /** The items marked done that day. */
+  itemIds: string[];
+}
 
 export interface ErrorResponse {
   error: string;

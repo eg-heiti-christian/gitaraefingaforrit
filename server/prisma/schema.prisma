@@ -26,6 +26,7 @@ model User {
   practiceItems PracticeItem[]
   routineEntries RoutineEntry[]
   bpmLogs       BpmLog[]
+  completions   PracticeCompletion[]
 }
 
 // `token` is the session cookie value.
@@ -88,6 +89,7 @@ model PracticeItem {
   user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
   routineEntries RoutineEntry[]
   bpmLogs     BpmLog[]
+  completions PracticeCompletion[]
 
   // Matches the list query: filter by owner, newest first.
   @@index([userId, createdAt, id])
@@ -123,4 +125,20 @@ model BpmLog {
 
   // Matches the history query and the newest-logs select: by item, in time order.
   @@index([itemId, loggedAt, id])
+}
+
+// An item marked done on one day. `date` is the user's local calendar date as
+// YYYY-MM-DD, sent by the client, so "today" follows their timezone.
+model PracticeCompletion {
+  id        String       @id @default(cuid())
+  date      String
+  createdAt DateTime     @default(now())
+  userId    String
+  user      User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  itemId    String
+  item      PracticeItem @relation(fields: [itemId], references: [id], onDelete: Cascade)
+
+  @@unique([itemId, date])
+  // Matches the day query: filter by owner and date.
+  @@index([userId, date])
 }

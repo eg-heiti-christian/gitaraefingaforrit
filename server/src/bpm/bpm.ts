@@ -3,6 +3,7 @@ import { bpmLogRequestSchema, type BpmLogRequest, type BpmLogResponse } from '@p
 import { prisma } from '../db.js';
 import { parseBody, sendNotFound } from '../http.js';
 import { withRetry } from '../retry.js';
+import { markDone } from '../completions/completions.js';
 import { ownsItem } from '../items/items.js';
 
 const logFields = { id: true, bpm: true, result: true, loggedAt: true } as const;
@@ -22,14 +23,15 @@ function toLogResponse(log: {
 }
 
 /**
- * Logs a session, or answers null if the item isn't the user's. Run it with
- * withRetry: if the item is deleted after the check, the insert fails on the
- * foreign key and the retry answers null.
+ * Logs a session, and marks the item done on `date` if given, or answers null
+ * if the item isn't the user's. Run it with withRetry: if the item is deleted
+ * after the check, the insert fails on the foreign key and the retry answers null.
  */
-function createLog(userId: string, itemId: string, data: BpmLogRequest) {
+function createLog(userId: string, itemId: string, { date, ...data }: BpmLogRequest) {
   return prisma.$transaction(async (tx) => {
     if (!(await ownsItem(tx, userId, itemId))) return null;
     const log = await tx.bpmLog.create({ data: { ...data, userId, itemId }, select: logFields });
+    if (date) await markDone(tx, userId, itemId, date);
     return log;
   });
 }

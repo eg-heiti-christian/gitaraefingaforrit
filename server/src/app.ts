@@ -5,6 +5,7 @@ import { prisma } from './db.js';
 import { auth, CLIENT_IP_HEADER } from './auth/auth.js';
 import { requireAuth } from './auth/require-auth.js';
 import { bpmRouter } from './bpm/bpm.js';
+import { completionsRouter } from './completions/completions.js';
 import { itemsRouter } from './items/items.js';
 import { routineRouter } from './routine/routine.js';
 
@@ -91,6 +92,7 @@ export function createApp() {
   app.use('/api/items/:itemId/bpm', bpmRouter);
   app.use('/api/items', itemsRouter);
   app.use('/api/routine', routineRouter);
+  app.use('/api/completions', completionsRouter);
 
   app.use('/api', (_req, res) => {
     const body: ErrorResponse = { error: 'Not found' };

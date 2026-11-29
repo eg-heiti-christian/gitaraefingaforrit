@@ -2,6 +2,7 @@ import { createAuthClient } from 'better-auth/client';
 import type {
   BpmLogRequest,
   BpmLogResponse,
+  DayCompletionsResponse,
   ErrorResponse,
   HealthResponse,
   ItemRequest,
@@ -60,6 +61,14 @@ export const logBpm = (itemId: string, body: BpmLogRequest) =>
 
 export const deleteBpmLog = (itemId: string, logId: string) =>
   request<void>(`${bpmPath(itemId)}/${encodeURIComponent(logId)}`, { method: 'DELETE' });
+
+export const fetchCompletions = (date: string) =>
+  request<DayCompletionsResponse>(`/api/completions/${encodeURIComponent(date)}`);
+
+export const setDone = (date: string, itemId: string, done: boolean) =>
+  request<void>(`/api/completions/${encodeURIComponent(date)}/${encodeURIComponent(itemId)}`, {
+    method: done ? 'PUT' : 'DELETE',
+  });
 
 export const fetchRoutine = () => request<RoutineResponse>('/api/routine');
 

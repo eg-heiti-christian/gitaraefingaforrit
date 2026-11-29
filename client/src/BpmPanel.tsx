@@ -16,8 +16,15 @@ const RESULT_BUTTON_CLASSES: Record<BpmResult, string> = {
   struggled: 'bg-red-800 hover:bg-red-700',
 };
 
+type BpmPanelProps = {
+  userId: string;
+  item: ItemResponse;
+  /** The local date a logged session also marks the item done on, if any. */
+  logDate?: string;
+};
+
 /** An item's tempo: current and target, the suggested next tempo, logging, and history. */
-export default function BpmPanel({ userId, item }: { userId: string; item: ItemResponse }) {
+export default function BpmPanel({ userId, item, logDate }: BpmPanelProps) {
   const [showHistory, setShowHistory] = useState(false);
   if (!tracksBpm(item)) return null;
 
@@ -53,15 +60,15 @@ export default function BpmPanel({ userId, item }: { userId: string; item: ItemR
         </p>
       )}
 
-      <LogSessionForm item={item} />
+      <LogSessionForm item={item} logDate={logDate} />
 
       {showHistory && <BpmHistory userId={userId} item={item} />}
     </div>
   );
 }
 
-function LogSessionForm({ item }: { item: ItemResponse }) {
-  const logBpm = useLogBpm(item.id);
+function LogSessionForm({ item, logDate }: { item: ItemResponse; logDate?: string }) {
+  const logBpm = useLogBpm(item.id, logDate);
   // Follows the suggestion until the user types; reset after each log so it
   // picks up the next suggestion.
   const [typed, setTyped] = useState<string | null>(null);
