@@ -14,7 +14,7 @@ async function loggedIn(email = EMAIL) {
 async function addItem(agent: Agent, name: string): Promise<ItemResponse> {
   const res = await agent
     .post('/api/items')
-    .send({ name, description: '', targetBpm: null, bpmStep: 5, practiceMinutes: null })
+    .send({ name, description: '', targetBpm: null, bpmStep: 5, practiceMinutes: null, tags: [] })
     .expect(201);
   return res.body as ItemResponse;
 }
@@ -43,6 +43,28 @@ describe('GET /api/routine', () => {
     const res = await agent.get('/api/routine');
     expect(res.status).toBe(200);
     expect(res.body).toEqual(emptyWeek);
+  });
+
+  it("includes each item's tags", async () => {
+    const agent = await loggedIn();
+    const { body: item } = await agent
+      .post('/api/items')
+      .send({
+        name: 'A',
+        description: '',
+        targetBpm: null,
+        bpmStep: 5,
+        practiceMinutes: null,
+        tags: ['scales'],
+      })
+      .expect(201);
+    await agent
+      .put('/api/routine/3')
+      .send({ itemIds: [item.id] })
+      .expect(200);
+
+    const res = await agent.get('/api/routine');
+    expect(res.body[3].items[0].tags).toEqual(['scales']);
   });
 
   it("does not show another user's routine", async () => {

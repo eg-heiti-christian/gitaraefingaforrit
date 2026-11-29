@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import * as alphaTab from '@coderline/alphatab';
-import { itemRequestSchema, tabRequestSchema } from '@practice/shared';
+import { compareTagKeys, itemRequestSchema, tabRequestSchema } from '@practice/shared';
 import type { ItemResponse } from '@practice/shared';
 import { client, EMAIL, signUp } from '../../test/helpers.js';
 import { prisma } from '../db.js';
@@ -47,6 +47,7 @@ describe('STARTER_ITEMS', () => {
         targetBpm: drill.targetBpm,
         bpmStep: drill.bpmStep,
         practiceMinutes: drill.practiceMinutes,
+        tags: drill.tags,
       });
       expect(tabRequestSchema.parse({ tab: drill.tab }).tab).toBe(drill.tab);
     },
@@ -74,6 +75,10 @@ it('STARTER_ITEMS all have practice minutes', () => {
   expect(STARTER_ITEMS.every((item) => typeof item.practiceMinutes === 'number')).toBe(true);
 });
 
+it('STARTER_ITEMS all have tags', () => {
+  expect(STARTER_ITEMS.filter((item) => item.tags.length === 0)).toEqual([]);
+});
+
 describe('seedDrills', () => {
   beforeEach(async () => {
     // Items cascade.
@@ -91,6 +96,12 @@ describe('seedDrills', () => {
     const items = res.body as ItemResponse[];
     expect(items.map((item) => item.name)).toEqual(STARTER_ITEMS.map((d) => d.name));
     expect(items.map((item) => item.hasTab)).toEqual(STARTER_ITEMS.map((d) => d.tab !== ''));
+    expect(items.map((item) => item.tags)).toEqual(
+      STARTER_ITEMS.map((d) => [...d.tags].sort(compareTagKeys)),
+    );
+    // One row per tag, shared by every item that has it.
+    const distinct = new Set(STARTER_ITEMS.flatMap((d) => d.tags));
+    expect(await prisma.tag.count({ where: { userId: user.id } })).toBe(distinct.size);
   });
 
   it('saves practice minutes, and a drill without them as a stopwatch', async () => {
@@ -111,6 +122,18 @@ describe('seedDrills', () => {
         { name: second!.name, practiceMinutes: null },
       ]),
     );
+  });
+
+  it("creates a tag with its first drill's spelling", async () => {
+    const user = await createUser('player@example.com');
+    const [first, second] = DRILLS;
+    await seedDrills(user.id, [
+      { ...first!, tags: ['Sweep Picking'] },
+      { ...second!, tags: ['sweep picking'] },
+    ]);
+
+    const tags = await prisma.tag.findMany({ where: { userId: user.id } });
+    expect(tags.map((tag) => tag.name)).toEqual(['Sweep Picking']);
   });
 
   it('matches names whatever the Unicode form of an accent', async () => {

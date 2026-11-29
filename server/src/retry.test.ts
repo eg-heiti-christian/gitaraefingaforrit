@@ -19,6 +19,12 @@ describe('withRetry', () => {
     expect(run).toHaveBeenCalledTimes(MAX_ATTEMPTS);
   });
 
+  it('runs again after a code the caller adds', async () => {
+    const run = vi.fn().mockRejectedValueOnce(prismaError('P2025')).mockResolvedValue('done');
+    await expect(withRetry(run, ['P2025'])).resolves.toBe('done');
+    expect(run).toHaveBeenCalledTimes(2);
+  });
+
   it.each([
     ['another Prisma error', prismaError('P2025')],
     ['a non-Prisma error', new Error('boom')],

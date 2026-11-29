@@ -1,5 +1,6 @@
 import { Router } from 'express';
 import {
+  compareTagKeys,
   itemRequestSchema,
   suggestNextBpm,
   SUGGESTION_LOG_COUNT,
@@ -8,6 +9,8 @@ import {
 import { prisma } from '../db.js';
 import { Prisma } from '../generated/prisma/client.js';
 import { parseBody, sendNotFound } from '../http.js';
+import { withRetry } from '../retry.js';
+import { deleteTagsIfUnused, TAG_RACE_CODES, upsertTags } from '../tags/tags.js';
 
 // The item's own fields for an ItemResponse, so userId stays on the server.
 // The BPM fields come from its logs, through toItemResponses. The tab text is
@@ -20,6 +23,7 @@ export const itemSelect = {
   bpmStep: true,
   hasTab: true,
   practiceMinutes: true,
+  tags: { select: { name: true, key: true } },
 } satisfies Prisma.PracticeItemSelect;
 
 interface ItemRow {
@@ -30,6 +34,7 @@ interface ItemRow {
   bpmStep: number;
   hasTab: boolean;
   practiceMinutes: number | null;
+  tags: { name: string; key: string }[];
 }
 
 type RecentLog = { bpm: number; result: string };
@@ -62,6 +67,9 @@ async function recentLogs(db: Db, userId: string, itemIds: string[]) {
 function toItemResponse(item: ItemRow, logs: RecentLog[]): ItemResponse {
   return {
     ...item,
+    // Sorted here, not by the database, whose collation differs between
+    // SQLite and Postgres.
+    tags: item.tags.sort((a, b) => compareTagKeys(a.key, b.key)).map((tag) => tag.name),
     currentBpm: logs[0]?.bpm ?? null,
     suggestion: suggestNextBpm(logs, item.targetBpm, item.bpmStep),
   };
@@ -105,17 +113,35 @@ itemsRouter.post('/', async (req, res) => {
   const data = parseBody(itemRequestSchema, req.body, res);
   if (!data) return;
 
-  const row = await prisma.practiceItem.create({
-    data: { ...data, userId: res.locals.user.id },
-    select: itemSelect,
-  });
+  const userId = res.locals.user.id;
+  const { tags, ...fields } = data;
+  const row = await withRetry(
+    () =>
+      prisma.$transaction(async (tx) =>
+        tx.practiceItem.create({
+          data: { ...fields, userId, tags: { connect: await upsertTags(tx, userId, tags) } },
+          select: itemSelect,
+        }),
+      ),
+    TAG_RACE_CODES,
+  );
   // A new item has no logs yet.
   const item: ItemResponse = toItemResponse(row, []);
   res.status(201).json(item);
 });
 
-// Update and delete put the owner in the where clause, so another user's item
-// is never touched and looks the same as one that doesn't exist.
+/** The item's current tag ids, or null if it isn't the user's item. */
+async function findTagIds(db: Db, userId: string, itemId: string) {
+  const item = await db.practiceItem.findFirst({
+    where: { id: itemId, userId },
+    select: { tags: { select: { id: true } } },
+  });
+  return item ? item.tags.map((tag) => tag.id) : null;
+}
+
+// Update and delete check the item is the user's first, so another user's
+// item is never touched and looks the same as one that doesn't exist. Both
+// then delete the tags they unlinked, if no other item has them.
 itemsRouter.put('/:id', async (req, res) => {
   const data = parseBody(itemRequestSchema, req.body, res);
   if (!data) return;
@@ -123,11 +149,30 @@ itemsRouter.put('/:id', async (req, res) => {
   // The logs are read with the update, in one transaction, so the answer is
   // what this request saved.
   const userId = res.locals.user.id;
-  const where = { id: req.params.id, userId };
-  const [item] = await prisma.$transaction(async (tx) => {
-    const rows = await tx.practiceItem.updateManyAndReturn({ where, data, select: itemSelect });
-    return toItemResponses(tx, userId, rows);
-  });
+  const itemId = req.params.id;
+  const { tags, ...fields } = data;
+  const item = await withRetry(
+    () =>
+      prisma.$transaction(async (tx) => {
+        const oldTagIds = await findTagIds(tx, userId, itemId);
+        if (!oldTagIds) return null;
+        const newTags = await upsertTags(tx, userId, tags);
+        const row = await tx.practiceItem.update({
+          where: { id: itemId, userId },
+          data: { ...fields, tags: { set: newTags } },
+          select: itemSelect,
+        });
+        const kept = new Set(newTags.map((tag) => tag.id));
+        await deleteTagsIfUnused(
+          tx,
+          userId,
+          oldTagIds.filter((id) => !kept.has(id)),
+        );
+        const [response] = await toItemResponses(tx, userId, [row]);
+        return response ?? null;
+      }),
+    TAG_RACE_CODES,
+  );
   if (!item) {
     sendNotFound(res, 'Item not found');
     return;
@@ -137,10 +182,18 @@ itemsRouter.put('/:id', async (req, res) => {
 });
 
 itemsRouter.delete('/:id', async (req, res) => {
-  const { count } = await prisma.practiceItem.deleteMany({
-    where: { id: req.params.id, userId: res.locals.user.id },
-  });
-  if (count === 0) {
+  const userId = res.locals.user.id;
+  const itemId = req.params.id;
+  const deleted = await withRetry(() =>
+    prisma.$transaction(async (tx) => {
+      const tagIds = await findTagIds(tx, userId, itemId);
+      if (!tagIds) return false;
+      const { count } = await tx.practiceItem.deleteMany({ where: { id: itemId, userId } });
+      await deleteTagsIfUnused(tx, userId, tagIds);
+      return count > 0;
+    }),
+  );
+  if (!deleted) {
     sendNotFound(res, 'Item not found');
     return;
   }
