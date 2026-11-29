@@ -38,6 +38,7 @@ export default function ItemForm({
   const [practiceMinutes, setPracticeMinutes] = useState(
     initial?.practiceMinutes?.toString() ?? '',
   );
+  const [tags, setTags] = useState(initial?.tags.join(', ') ?? '');
   const [validationError, setValidationError] = useState<string | null>(null);
 
   function handleSubmit(event: FormEvent) {
@@ -48,6 +49,10 @@ export default function ItemForm({
       targetBpm: targetBpm.trim() === '' ? null : Number(targetBpm),
       bpmStep: Number(bpmStep),
       practiceMinutes: practiceMinutes.trim() === '' ? null : Number(practiceMinutes),
+      tags: tags
+        .split(',')
+        .map((tag) => tag.trim())
+        .filter((tag) => tag !== ''),
     });
     if (!parsed.success) {
       setValidationError(parsed.error.issues[0]?.message ?? 'Invalid item');
@@ -110,6 +115,12 @@ export default function ItemForm({
         step={1}
         value={practiceMinutes}
         onChange={(e) => setPracticeMinutes(e.target.value)}
+      />
+      <Field
+        label="Tags"
+        hint="Optional. Separate with commas, e.g. scales, sweep picking"
+        value={tags}
+        onChange={(e) => setTags(e.target.value)}
       />
 
       {error && (

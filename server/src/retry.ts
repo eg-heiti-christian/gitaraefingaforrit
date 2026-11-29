@@ -6,14 +6,21 @@ import { Prisma } from './generated/prisma/client.js';
 const RETRYABLE = new Set(['P2002', 'P2003', 'P2034']);
 export const MAX_ATTEMPTS = 3;
 
-/** Runs a transaction again, up to MAX_ATTEMPTS times, if it lost a race. */
-export async function withRetry<T>(run: () => Promise<T>): Promise<T> {
+/**
+ * Runs a transaction again, up to MAX_ATTEMPTS times, if it lost a race.
+ * `alsoRetry` adds codes that mean a lost race for this caller only.
+ */
+export async function withRetry<T>(
+  run: () => Promise<T>,
+  alsoRetry: readonly string[] = [],
+): Promise<T> {
   for (let attempt = 1; ; attempt++) {
     try {
       return await run();
     } catch (error) {
       const retryable =
-        error instanceof Prisma.PrismaClientKnownRequestError && RETRYABLE.has(error.code);
+        error instanceof Prisma.PrismaClientKnownRequestError &&
+        (RETRYABLE.has(error.code) || alsoRetry.includes(error.code));
       if (!retryable || attempt >= MAX_ATTEMPTS) throw error;
     }
   }

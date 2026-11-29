@@ -8,6 +8,7 @@ const ITEM = {
   targetBpm: null as number | null,
   bpmStep: 5,
   practiceMinutes: null,
+  tags: [],
 };
 const DATE = '2026-11-28';
 

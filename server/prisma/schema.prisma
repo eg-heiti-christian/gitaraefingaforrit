@@ -28,6 +28,7 @@ model User {
   bpmLogs       BpmLog[]
   completions   PracticeCompletion[]
   practiceTimes PracticeTime[]
+  tags          Tag[]
 }
 
 // `token` is the session cookie value.
@@ -98,9 +99,24 @@ model PracticeItem {
   bpmLogs     BpmLog[]
   completions PracticeCompletion[]
   practiceTimes PracticeTime[]
+  tags        Tag[]
 
   // Matches the list query: filter by owner, newest first.
   @@index([userId, createdAt, id])
+}
+
+// A label on practice items, e.g. "scales". Tags match ignoring case: `key` is
+// tagKey(name) from shared, and `name` keeps the first spelling typed. A tag
+// with no items left is deleted by the item routes.
+model Tag {
+  id     String         @id @default(cuid())
+  name   String
+  key    String
+  userId String
+  user   User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+  items  PracticeItem[]
+
+  @@unique([userId, key])
 }
 
 // One item on one day of the weekly routine. An item can be on several days,

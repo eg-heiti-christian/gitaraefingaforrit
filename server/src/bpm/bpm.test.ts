@@ -8,6 +8,7 @@ const ITEM = {
   targetBpm: 160,
   bpmStep: 5,
   practiceMinutes: null,
+  tags: [],
 };
 
 async function loggedIn(email = EMAIL) {

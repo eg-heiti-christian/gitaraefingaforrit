@@ -170,8 +170,52 @@ export const MAX_PRACTICE_MINUTES = 120;
 // Postgres text can't hold NUL characters, so they're refused up front.
 const NO_NUL = /^[^\0]*$/;
 
-// Used for both create and update. Both keys are required, so an update that
-// leaves out the description can't silently erase it; send '' for none.
+// Tags. They match ignoring case, and an item's tags are shown with the
+// spelling first typed for each.
+
+export const MAX_TAG_LENGTH = 30;
+export const MAX_ITEM_TAGS = 10;
+
+/** What two tags must share to be the same tag: case and spacing don't count. */
+export function tagKey(name: string): string {
+  return name.normalize('NFC').trim().replace(/\s+/g, ' ').toLowerCase();
+}
+
+/** The order tags are listed in, the same on server and client. */
+export function compareTagKeys(a: string, b: string): number {
+  return a.localeCompare(b, 'en');
+}
+
+// Commas are refused because the item form splits its tag field on them.
+const tagSchema = z
+  .string('Tags are text')
+  .transform((tag) => tag.normalize('NFC').trim().replace(/\s+/g, ' '))
+  .pipe(
+    z
+      .string()
+      .min(1, 'Tags cannot be empty')
+      .max(MAX_TAG_LENGTH, `Tags must be at most ${MAX_TAG_LENGTH} characters`)
+      .regex(/^[^,]*$/, 'Tags cannot contain commas')
+      .regex(NO_NUL, 'Tag contains an invalid character'),
+  );
+
+// The most tags a request may send, repeats included.
+const MAX_RAW_TAGS = MAX_ITEM_TAGS * 5;
+const TOO_MANY_TAGS = `An item can have at most ${MAX_ITEM_TAGS} tags`;
+
+/** The tags without repeats in another case, keeping each one's first spelling. */
+export function dropRepeatedTags(tags: readonly string[]): string[] {
+  const seen = new Set<string>();
+  return tags.filter((tag) => {
+    const key = tagKey(tag);
+    if (seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  });
+}
+
+// Every key is required, so an update that leaves one out can't silently erase
+// it; send '' for no description and [] for no tags.
 export const itemRequestSchema = z.object({
   name: z
     .string()
@@ -201,6 +245,15 @@ export const itemRequestSchema = z.object({
     .min(1, 'Practice minutes must be at least 1')
     .max(MAX_PRACTICE_MINUTES, `Practice minutes must be at most ${MAX_PRACTICE_MINUTES}`)
     .nullable(),
+  // A tag repeated in another case counts once, with its first spelling. The
+  // raw list is capped before any tag is parsed, so a huge list is refused
+  // cheaply; the limit proper applies once repeats are dropped.
+  tags: z
+    .array(z.unknown(), 'Send the tags as a list')
+    .max(MAX_RAW_TAGS, TOO_MANY_TAGS)
+    .pipe(z.array(tagSchema))
+    .transform(dropRepeatedTags)
+    .pipe(z.array(z.string()).max(MAX_ITEM_TAGS, TOO_MANY_TAGS)),
 });
 export type ItemRequest = z.infer<typeof itemRequestSchema>;
 
@@ -217,6 +270,8 @@ export interface ItemResponse {
   hasTab: boolean;
   /** Planned minutes for the timer; null when it counts up instead. */
   practiceMinutes: number | null;
+  /** Tag names as first spelled, sorted by compareTagKeys on their tagKey. */
+  tags: string[];
 }
 
 // Tablature, written in alphaTex. Stored as-is: alphaTab reports syntax errors

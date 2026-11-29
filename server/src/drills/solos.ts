@@ -19,8 +19,11 @@ function song(name: string, about: string): Drill {
     targetBpm: null,
     bpmStep: 5,
     tab: '',
+    tags: ['solo', 'song'],
   };
 }
+
+const ETUDE_TAGS = ['solo', 'étude'];
 
 export const SONG_SOLOS: readonly Drill[] = [
   // Beginner
@@ -70,6 +73,7 @@ export const ETUDES: readonly Drill[] = [
       'An original 8-bar solo over Am–G–F–E in A minor pentatonic box 1. Whole-step bends, vibrato and a rest to breathe. Make every bend reach pitch and every held note sing. Start around 60.',
     targetBpm: 90,
     bpmStep: 5,
+    tags: ETUDE_TAGS,
     tab: String.raw`\title "Solo étude 1: pentatonic bends"
 \tempo 90
 .
@@ -88,6 +92,7 @@ export const ETUDES: readonly Drill[] = [
       'An original 8-bar solo over Am–C–G–Am that slides from box 1 into the box 1 extension at the 10th fret. Pull-offs, a slide, a quick 16th-note lick and double stops. Start around 60.',
     targetBpm: 100,
     bpmStep: 5,
+    tags: ETUDE_TAGS,
     tab: String.raw`\title "Solo étude 2: across the neck"
 \tempo 100
 .
@@ -106,6 +111,7 @@ export const ETUDES: readonly Drill[] = [
       'An original 4-bar solo over Am–Dm–E–Am in A harmonic minor (G# over the E chord). A legato run, a pedal-tone lick and a descending legato run that resolves G# to A. Start around 55.',
     targetBpm: 110,
     bpmStep: 5,
+    tags: ETUDE_TAGS,
     tab: String.raw`\title "Solo étude 3: harmonic minor legato"
 \tempo 110
 .
@@ -120,6 +126,7 @@ export const ETUDES: readonly Drill[] = [
       'An original 4-bar solo over Am–F–G/E–Am joining the drills into music: pentatonic sixes, a pedal-point lick, three-string sweeps and a bend to finish. Start around 50 and keep each technique clean.',
     targetBpm: 100,
     bpmStep: 5,
+    tags: ETUDE_TAGS,
     tab: String.raw`\title "Solo étude 4: shred phrases"
 \tempo 100
 .

@@ -3,11 +3,14 @@ import { DAYS, MAX_ROUTINE_DAY_ITEMS, type ItemResponse } from '@practice/shared
 import { bpmSummary } from './bpm';
 import { useItems } from './items';
 import { useRoutine, useSetRoutineDay, useTodayIndex } from './routine';
+import TagFilter, { hasTag, useTagFilter, type Tag } from './TagFilter';
 
 export default function RoutinePage({ userId }: { userId: string }) {
   const routine = useRoutine(userId);
   const items = useItems(userId);
   const today = useTodayIndex();
+  // Narrows what every day's "Choose an item…" picker offers.
+  const { tags, active, setActive } = useTagFilter(items.data ?? []);
 
   if (routine.isPending) return <p className="mt-8 text-zinc-400">Loading…</p>;
   if (routine.isError)
@@ -27,6 +30,17 @@ export default function RoutinePage({ userId }: { userId: string }) {
         {items.data?.length === 0 && (
           <p className="mt-2 text-zinc-400">Add practice items first, then plan them here.</p>
         )}
+        {tags.length > 0 && (
+          <div className="mt-4">
+            <p className="mb-2 text-sm text-zinc-400">Items to add, by tag</p>
+            <TagFilter
+              label="Filter the items to add by tag"
+              tags={tags}
+              active={active}
+              onChange={setActive}
+            />
+          </div>
+        )}
         <div className="mt-4 grid gap-4 lg:grid-cols-7 lg:gap-2">
           {routine.data.map(({ day, items: dayItems }) => (
             <DayCard
@@ -35,6 +49,7 @@ export default function RoutinePage({ userId }: { userId: string }) {
               day={day}
               dayItems={dayItems}
               allItems={items.data ?? []}
+              filterTag={active}
               isToday={day === today}
             />
           ))}
@@ -49,12 +64,14 @@ function DayCard({
   day,
   dayItems,
   allItems,
+  filterTag,
   isToday,
 }: {
   userId: string;
   day: number;
   dayItems: ItemResponse[];
   allItems: ItemResponse[];
+  filterTag: Tag | null;
   isToday: boolean;
 }) {
   const setDay = useSetRoutineDay(userId, day);
@@ -62,7 +79,10 @@ function DayCard({
   const dayName = DAYS[day];
 
   const onDay = new Set(dayItems.map((item) => item.id));
-  const available = allItems.filter((item) => !onDay.has(item.id));
+  // Whether the day can take more items is decided before the tag filter, so
+  // a filter alone never hides the form; it says why the list is empty instead.
+  const addable = allItems.filter((item) => !onDay.has(item.id));
+  const available = filterTag ? addable.filter((item) => hasTag(item, filterTag.key)) : addable;
   const selectedItem = available.find((item) => item.id === selected);
   const isFull = dayItems.length >= MAX_ROUTINE_DAY_ITEMS;
 
@@ -140,6 +160,9 @@ function DayCard({
         </ol>
       )}
 
+      {addable.length > 0 && !isFull && available.length === 0 && filterTag && (
+        <p className="mt-3 text-sm text-zinc-500">No more items tagged {filterTag.name} to add.</p>
+      )}
       {available.length > 0 && !isFull && (
         <form onSubmit={add} className="mt-3 flex gap-1 lg:flex-col">
           <select

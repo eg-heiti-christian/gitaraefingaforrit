@@ -1,17 +1,30 @@
 import { useState } from 'react';
-import type { ItemRequest, ItemResponse } from '@practice/shared';
+import { tagKey, type ItemRequest, type ItemResponse } from '@practice/shared';
 import BpmPanel from './BpmPanel';
 import ItemForm from './ItemForm';
 import TabPanel from './TabPanel';
+import TagFilter, { hasTag, useTagFilter } from './TagFilter';
 import { useCreateItem, useDeleteItem, useItems, useUpdateItem } from './items';
 
 export default function ItemList({ userId }: { userId: string }) {
   const items = useItems(userId);
   const createItem = useCreateItem();
   const [adding, setAdding] = useState(false);
+  const { tags, active, setActive, filtered } = useTagFilter(items.data ?? []);
+
+  // An item just saved without the filtered tag would vanish from the list,
+  // looking like the save failed, so the filter is cleared to show it.
+  function keepVisible(saved: ItemResponse) {
+    if (active && !hasTag(saved, active.key)) setActive(null);
+  }
 
   function handleCreate(item: ItemRequest) {
-    createItem.mutate(item, { onSuccess: () => setAdding(false) });
+    createItem.mutate(item, {
+      onSuccess: (created) => {
+        setAdding(false);
+        keepVisible(created);
+      },
+    });
   }
 
   return (
@@ -51,23 +64,51 @@ export default function ItemList({ userId }: { userId: string }) {
         <p className="mt-4 text-zinc-400">No practice items yet. Add your first one.</p>
       )}
       {items.data && items.data.length > 0 && (
-        <ul className="mt-4 divide-y divide-zinc-700">
-          {items.data.map((item) => (
-            <ItemRow key={item.id} userId={userId} item={item} />
-          ))}
-        </ul>
+        <>
+          <div className="mt-4">
+            <TagFilter
+              label="Filter items by tag"
+              tags={tags}
+              active={active}
+              onChange={setActive}
+            />
+          </div>
+          <ul className="mt-2 divide-y divide-zinc-700">
+            {filtered.map((item) => (
+              <ItemRow
+                key={item.id}
+                userId={userId}
+                item={item}
+                onTagClick={setActive}
+                onSaved={keepVisible}
+              />
+            ))}
+          </ul>
+        </>
       )}
     </section>
   );
 }
 
-function ItemRow({ userId, item }: { userId: string; item: ItemResponse }) {
+type ItemRowProps = {
+  userId: string;
+  item: ItemResponse;
+  onTagClick: (key: string) => void;
+  onSaved: (item: ItemResponse) => void;
+};
+
+function ItemRow({ userId, item, onTagClick, onSaved }: ItemRowProps) {
   const updateItem = useUpdateItem(item.id);
   const deleteItem = useDeleteItem(item.id);
   const [editing, setEditing] = useState(false);
 
   function handleUpdate(values: ItemRequest) {
-    updateItem.mutate(values, { onSuccess: () => setEditing(false) });
+    updateItem.mutate(values, {
+      onSuccess: (saved) => {
+        setEditing(false);
+        onSaved(saved);
+      },
+    });
   }
 
   function handleDelete() {
@@ -90,6 +131,7 @@ function ItemRow({ userId, item }: { userId: string; item: ItemResponse }) {
       ) : (
         <ItemSummary
           item={item}
+          onTagClick={onTagClick}
           deletePending={deleteItem.isPending}
           onEdit={() => {
             updateItem.reset();
@@ -112,12 +154,13 @@ function ItemRow({ userId, item }: { userId: string; item: ItemResponse }) {
 
 type ItemSummaryProps = {
   item: ItemResponse;
+  onTagClick: (key: string) => void;
   deletePending: boolean;
   onEdit: () => void;
   onDelete: () => void;
 };
 
-function ItemSummary({ item, deletePending, onEdit, onDelete }: ItemSummaryProps) {
+function ItemSummary({ item, onTagClick, deletePending, onEdit, onDelete }: ItemSummaryProps) {
   return (
     <>
       <div className="flex items-start justify-between gap-4">
@@ -125,6 +168,22 @@ function ItemSummary({ item, deletePending, onEdit, onDelete }: ItemSummaryProps
           <p className="font-medium wrap-break-word">{item.name}</p>
           {item.description && (
             <p className="mt-1 text-sm wrap-break-word text-zinc-400">{item.description}</p>
+          )}
+          {item.tags.length > 0 && (
+            <ul aria-label={`Tags on ${item.name}`} className="mt-2 flex flex-wrap gap-1">
+              {item.tags.map((tag) => (
+                <li key={tag}>
+                  <button
+                    type="button"
+                    onClick={() => onTagClick(tagKey(tag))}
+                    aria-label={`Show items tagged ${tag}`}
+                    className="rounded-full bg-zinc-700 px-2 py-0.5 text-xs text-zinc-300 hover:bg-zinc-600"
+                  >
+                    {tag}
+                  </button>
+                </li>
+              ))}
+            </ul>
           )}
         </div>
         <div className="flex shrink-0 gap-3 text-sm">
