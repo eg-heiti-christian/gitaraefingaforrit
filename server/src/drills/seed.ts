@@ -5,9 +5,13 @@ import type { Drill } from './drills.js';
 export interface SeedResult {
   /** Names of the drills created. */
   added: string[];
-  /** Names already on the account, left as they are. */
+  /** Drills the account already has an item for, left as they are. */
   skipped: string[];
 }
+
+// Names match ignoring case and surrounding space, so an item the user only
+// recapitalised still counts as there.
+const nameKey = (name: string) => name.trim().toLowerCase();
 
 /**
  * Adds the drills the user doesn't have yet, matched by item name, so running
@@ -20,27 +24,29 @@ export async function seedDrills(userId: string, drills: readonly Drill[]): Prom
     ...itemRequestSchema.parse(drill),
     tab: tabRequestSchema.parse({ tab: drill.tab }).tab,
   }));
-  const names = parsed.map((drill) => drill.name);
-  const duplicate = names.find((name, i) => names.indexOf(name) !== i);
-  if (duplicate) throw new Error(`Two drills are named "${duplicate}".`);
+  const keys = parsed.map((drill) => nameKey(drill.name));
+  const duplicate = parsed.find((_, i) => keys.indexOf(keys[i]!) !== i);
+  if (duplicate) throw new Error(`Two drills are named "${duplicate.name}".`);
 
   return prisma.$transaction(async (tx) => {
-    const existing = await tx.practiceItem.findMany({
-      where: { userId, name: { in: names } },
-      select: { name: true },
-    });
-    const have = new Set(existing.map((item) => item.name));
-    const missing = parsed.filter((drill) => !have.has(drill.name));
+    const existing = await tx.practiceItem.findMany({ where: { userId }, select: { name: true } });
+    const have = new Set(existing.map((item) => nameKey(item.name)));
+    const missing = parsed.filter((drill) => !have.has(nameKey(drill.name)));
 
-    // One at a time, in list order, so createdAt keeps the practice order.
-    for (const drill of missing) {
-      await tx.practiceItem.create({
-        data: { ...drill, hasTab: drill.tab !== '', userId },
-      });
-    }
+    // Items list newest first, so each drill is stamped a millisecond newer
+    // than the one after it: the list then reads in practice order.
+    const now = Date.now();
+    await tx.practiceItem.createMany({
+      data: missing.map((drill, i) => ({
+        ...drill,
+        hasTab: drill.tab !== '',
+        userId,
+        createdAt: new Date(now - i),
+      })),
+    });
     return {
       added: missing.map((drill) => drill.name),
-      skipped: names.filter((name) => have.has(name)),
+      skipped: parsed.filter((drill) => have.has(nameKey(drill.name))).map((drill) => drill.name),
     };
   });
 }

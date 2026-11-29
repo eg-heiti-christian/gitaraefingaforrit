@@ -10,7 +10,7 @@ export const DRILLS: readonly Drill[] = [
   {
     name: 'A minor pentatonic: box 1 (5th fret)',
     description:
-      'The root shape most solos start from: roots on the 5th fret of the low E, D and high E strings. Index on 5, ring or pinky on 7–8. Up and down in triplets, alternate picking, saying the note names. Start around 70.',
+      'The root shape most solos start from: roots on the 5th fret of the low and high E strings and the 7th fret of the D string. Index on 5, ring or pinky on 7–8. Up and down in triplets, alternate picking, saying the note names. Start around 70.',
     targetBpm: 140,
     bpmStep: 5,
     tab: '\\title "A minor pentatonic: box 1 (5th fret)"\n\\tempo 140\n.\n:8 {tu 3} 5.6 8.6 5.5 7.5 5.4 7.4 5.3 7.3 5.2 8.2 5.1 8.1 |\n8.1 5.1 8.2 5.2 7.3 5.3 7.4 5.4 7.5 5.5 8.6 5.6 |',
@@ -18,7 +18,7 @@ export const DRILLS: readonly Drill[] = [
   {
     name: 'A minor pentatonic: box 2 (7th fret)',
     description:
-      'Starts on C, sharing its low notes with the top of box 1. Roots on the A string (12) and G string (7). Up and down in triplets, alternate picking, saying the note names. Start around 70.',
+      'Starts on C, sharing its low notes with the top of box 1. Roots on the D string (7) and B string (10). Up and down in triplets, alternate picking, saying the note names. Start around 70.',
     targetBpm: 140,
     bpmStep: 5,
     tab: '\\title "A minor pentatonic: box 2 (7th fret)"\n\\tempo 140\n.\n:8 {tu 3} 8.6 10.6 7.5 10.5 7.4 10.4 7.3 9.3 8.2 10.2 8.1 10.1 |\n10.1 8.1 10.2 8.2 9.3 7.3 10.4 7.4 10.5 7.5 10.6 8.6 |',
@@ -53,7 +53,7 @@ export const DRILLS: readonly Drill[] = [
       'The B and high E strings of each box in turn, from box 1 at the 5th fret to its octave at the 17th and back. Shows how the boxes link along the neck. Alternate picking; start around 60.',
     targetBpm: 120,
     bpmStep: 5,
-    tab: '\\title "A minor pentatonic: connecting all five boxes"\n\\tempo 120\n.\n:16 5.2 8.2 5.1 8.1 8.2 10.2 8.1 10.1 10.2 13.2 10.1 12.1 13.2 15.2 12.1 15.1 |\n15.2 17.2 15.1 17.1 17.2 20.2 17.1 20.1 17.1 15.1 17.2 15.2 15.1 12.1 15.2 13.2 |\n12.1 10.1 13.2 10.2 10.1 8.1 10.2 8.2 8.1 5.1 8.2 5.2 :4 7.3{v} |',
+    tab: '\\title "A minor pentatonic: connecting all five boxes"\n\\tempo 120\n.\n:16 5.2 8.2 5.1 8.1 8.2 10.2 8.1 10.1 10.2 13.2 10.1 12.1 13.2 15.2 12.1 15.1 |\n15.2 17.2 15.1 17.1 17.2 20.2 17.1 20.1 17.1 15.1 17.2 15.2 15.1 12.1 15.2 13.2 |\n12.1 10.1 13.2 10.2 10.1 8.1 10.2 8.2 8.1 5.1 8.2 5.2 :4 5.1{v} |',
   },
   {
     name: 'A minor pentatonic diagonal: boxes 1–2–3',

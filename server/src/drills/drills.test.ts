@@ -1,6 +1,8 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import * as alphaTab from '@coderline/alphatab';
 import { itemRequestSchema, tabRequestSchema } from '@practice/shared';
+import type { ItemResponse } from '@practice/shared';
+import { client, EMAIL, signUp } from '../../test/helpers.js';
 import { prisma } from '../db.js';
 import { DRILLS } from './drills.js';
 import { STARTER_ITEMS } from './solos.js';
@@ -71,17 +73,29 @@ describe('seedDrills', () => {
     await prisma.user.deleteMany();
   });
 
-  it('adds every drill with its tab, in order', async () => {
+  it('adds every item with its tab, listed in practice order', async () => {
+    const agent = client();
+    await signUp(agent).expect(200);
+    const user = await prisma.user.findUniqueOrThrow({ where: { email: EMAIL } });
+    const result = await seedDrills(user.id, STARTER_ITEMS);
+
+    expect(result).toEqual({ added: STARTER_ITEMS.map((d) => d.name), skipped: [] });
+    const res = await agent.get('/api/items').expect(200);
+    const items = res.body as ItemResponse[];
+    expect(items.map((item) => item.name)).toEqual(STARTER_ITEMS.map((d) => d.name));
+    expect(items.map((item) => item.hasTab)).toEqual(STARTER_ITEMS.map((d) => d.tab !== ''));
+  });
+
+  it('treats a recapitalised item as already there', async () => {
     const user = await createUser('player@example.com');
+    const [first, ...rest] = DRILLS;
+    await prisma.practiceItem.create({
+      data: { name: ` ${first!.name.toUpperCase()} `, userId: user.id },
+    });
+
     const result = await seedDrills(user.id, DRILLS);
 
-    expect(result).toEqual({ added: DRILLS.map((d) => d.name), skipped: [] });
-    const items = await prisma.practiceItem.findMany({
-      where: { userId: user.id },
-      orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
-    });
-    expect(items.map((item) => item.name)).toEqual(DRILLS.map((d) => d.name));
-    expect(items.every((item) => item.hasTab && item.tab !== '')).toBe(true);
+    expect(result).toEqual({ added: rest.map((d) => d.name), skipped: [first!.name] });
   });
 
   it('adds nothing when run again', async () => {
