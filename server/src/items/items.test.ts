@@ -7,8 +7,8 @@ import { prisma } from '../db.js';
 // For items that aren't practised to a tempo.
 const NO_BPM = { targetBpm: null, bpmStep: 5 };
 const ITEM = { name: 'Spider exercise', description: 'Chromatic, all strings', ...NO_BPM };
-// What a response adds to the request fields before any BPM is logged.
-const UNLOGGED = { currentBpm: null, suggestion: null };
+// What a response adds to the request fields before any BPM or tab.
+const UNLOGGED = { currentBpm: null, suggestion: null, hasTab: false };
 
 async function loggedIn(email = EMAIL) {
   const agent = client();

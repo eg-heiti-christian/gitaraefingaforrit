@@ -8,6 +8,7 @@ import { bpmRouter } from './bpm/bpm.js';
 import { completionsRouter } from './completions/completions.js';
 import { itemsRouter } from './items/items.js';
 import { routineRouter } from './routine/routine.js';
+import { tabRouter } from './tab/tab.js';
 
 /**
  * Turns TRUST_PROXY into an Express "trust proxy" value. Express only accepts
@@ -90,6 +91,7 @@ export function createApp() {
   app.use(express.json());
 
   app.use('/api/items/:itemId/bpm', bpmRouter);
+  app.use('/api/items/:itemId/tab', tabRouter);
   app.use('/api/items', itemsRouter);
   app.use('/api/routine', routineRouter);
   app.use('/api/completions', completionsRouter);

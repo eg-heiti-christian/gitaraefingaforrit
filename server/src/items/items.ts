@@ -10,13 +10,15 @@ import { Prisma } from '../generated/prisma/client.js';
 import { parseBody, sendNotFound } from '../http.js';
 
 // The item's own fields for an ItemResponse, so userId stays on the server.
-// The BPM fields come from its logs, through toItemResponses.
+// The BPM fields come from its logs, through toItemResponses. The tab text is
+// served by the tab route alone.
 export const itemSelect = {
   id: true,
   name: true,
   description: true,
   targetBpm: true,
   bpmStep: true,
+  hasTab: true,
 } satisfies Prisma.PracticeItemSelect;
 
 interface ItemRow {
@@ -25,6 +27,7 @@ interface ItemRow {
   description: string;
   targetBpm: number | null;
   bpmStep: number;
+  hasTab: boolean;
 }
 
 type RecentLog = { bpm: number; result: string };

@@ -205,6 +205,29 @@ export interface ItemResponse {
   /** The newest logged BPM, or null before the first log. */
   currentBpm: number | null;
   suggestion: BpmSuggestion | null;
+  /** Whether the item has tab; the text itself comes from /api/items/:id/tab. */
+  hasTab: boolean;
+}
+
+// Tablature, written in alphaTex. Stored as-is: alphaTab reports syntax errors
+// in the browser, so a broken tab can still be saved and fixed later.
+
+export const MAX_TAB_LENGTH = 20_000;
+
+// Not trimmed: line breaks and spacing are the user's layout. A tab of only
+// whitespace has nothing to show, so it's saved as none.
+export const tabRequestSchema = z.object({
+  tab: z
+    .string('Enter the tab as text')
+    .max(MAX_TAB_LENGTH, `Tab must be at most ${MAX_TAB_LENGTH.toLocaleString('en')} characters`)
+    .regex(NO_NUL, 'Tab contains an invalid character')
+    .transform((tab) => (tab.trim() === '' ? '' : tab)),
+});
+export type TabRequest = z.input<typeof tabRequestSchema>;
+
+export interface TabResponse {
+  /** alphaTex source; '' for none. */
+  tab: string;
 }
 
 // Weekly routine. Days are numbered 0–6, Monday first.
