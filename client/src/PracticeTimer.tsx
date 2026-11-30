@@ -8,6 +8,7 @@ import {
   registerPracticeTimeFlush,
   useAddPracticeTime,
 } from './practiceTime';
+import { useWakeLock } from './wakeLock';
 
 /** A run of the timer: when it started and how far it had already got. */
 type Run = { startedAt: number; baseMs: number };
@@ -52,6 +53,8 @@ export default function PracticeTimer({
   const plannedMs = item.practiceMinutes === null ? null : item.practiceMinutes * 60_000;
   const add = useAddPracticeTime(userId);
   const [run, setRun] = useState<Run | null>(null);
+  // Hands are on the guitar, not the phone.
+  useWakeLock(run !== null);
   const [pausedMs, setPausedMs] = useState(0);
   const [timeUp, setTimeUp] = useState(false);
   // A stopwatch's time away, waiting for the user to keep or discard it.

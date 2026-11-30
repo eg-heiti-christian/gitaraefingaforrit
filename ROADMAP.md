@@ -24,5 +24,5 @@ Each milestone is built and reviewed before the next one starts.
 - [x] **7. Tablature** — write tab per item in alphaTex; render it with alphaTab and play it back at the item's BPM
 - [x] **8. Practice Timer** — run a timer per practice item: count down planned minutes (or count up) on today's items, and save the time practised per day
 - [x] **9. Tags** — tag practice items (e.g. "scales", "arpeggios", "sweep picking") and filter items by tag
-- [ ] **10. Polish / PWA** — UX polish, installable PWA
+- [x] **10. Polish / PWA** — UX polish, installable PWA
 - [ ] **11. Deploy** — move to Postgres and deploy
