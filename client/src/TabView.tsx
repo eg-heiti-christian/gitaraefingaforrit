@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { AlphaTabApi, synth, type json } from '@coderline/alphatab';
 import { MAX_BPM, MIN_BPM } from '@practice/shared';
+import { useWakeLock } from './wakeLock';
 
 // alphaTab's AlphaTexErrorWithDiagnostics, as far as this view reads it.
 type TexError = Error & {
@@ -62,6 +63,7 @@ export default function TabView({ tex, player = false, bpm = null }: TabViewProp
   const [scoreTempo, setScoreTempo] = useState<number | null>(null);
   const [ready, setReady] = useState(false);
   const [playing, setPlaying] = useState(false);
+  useWakeLock(playing);
   const [looping, setLooping] = useState(false);
   const [metronome, setMetronome] = useState(false);
   // Kept as typed so the field can be cleared; null follows the default.

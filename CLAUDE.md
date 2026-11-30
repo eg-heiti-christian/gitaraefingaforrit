@@ -17,6 +17,7 @@ npm workspaces, TypeScript everywhere (Node 26, see `.nvmrc`):
 - `npm run typecheck` — all workspaces
 - `npm run lint` / `npm run format`
 - `npm run db:migrate -- --name <name>` — create and apply a Prisma migration (`prisma migrate dev`), then regenerate the client; always pass `--name`, since it prompts for one otherwise
+- `npm run icons -w client` — regenerate the favicon and PWA icons in `client/public/` from `icon.svg` (commit the results). The service worker exists only in builds (`npm run build -w client`, then `npm run preview -w client`), not in `npm run dev`
 - `npm run user:create` — create a user or reset a user's password (interactive)
 - `npm run seed:drills -- <email>` — add the starter drills and solos (`server/src/drills/`) to an account; only items whose name (ignoring case) it doesn't have yet, so a rerun adds new drills without duplicating, but brings back seeded items that were deleted or renamed
 

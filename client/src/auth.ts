@@ -14,9 +14,12 @@ export function clearSession(queryClient: QueryClient) {
   queryClient.setQueryData(meQueryKey, null);
 }
 
-// Every query except ['me'] holds the logged-in user's data.
+// Queries that don't belong to the logged-in user: the session itself, and
+// the public server check behind ConnectionBanner. Every other query does.
+const notUserData = new Set<unknown>([meQueryKey[0], 'health']);
+
 const userDataFilter = {
-  predicate: (query: { queryKey: readonly unknown[] }) => query.queryKey[0] !== meQueryKey[0],
+  predicate: (query: { queryKey: readonly unknown[] }) => !notUserData.has(query.queryKey[0]),
 };
 
 function removeUserData(queryClient: QueryClient) {

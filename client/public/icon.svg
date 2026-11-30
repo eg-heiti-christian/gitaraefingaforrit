@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <rect width="512" height="512" rx="96" fill="#18181b"/>
+  <!-- Guitar pick -->
+  <path d="M256 72c-92 0-164 30-164 92 0 92 108 236 164 276 56-40 164-184 164-276 0-62-72-92-164-92z" fill="#10b981"/>
+  <!-- Eighth note -->
+  <g fill="#18181b">
+    <ellipse cx="226" cy="300" rx="42" ry="32" transform="rotate(-20 226 300)"/>
+    <rect x="254" y="148" width="18" height="152" rx="6"/>
+    <path d="M266 148c8 34 62 42 62 92 0 18-8 32-16 42 2-36-20-58-46-66z"/>
+  </g>
+</svg>
