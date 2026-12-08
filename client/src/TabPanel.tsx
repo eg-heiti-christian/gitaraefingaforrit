@@ -12,13 +12,30 @@ type TabPanelProps = {
   item: ItemResponse;
   /** Allow writing and changing the tab (the Items page); otherwise view and play only. */
   editable?: boolean;
+  /** Told when the tab editor opens and closes. */
+  onEditingChange?: (editing: boolean) => void;
+  /** Called after the tab is saved or deleted. */
+  onSaved?: () => void;
 };
 
 /** An item's tablature: collapsed until opened, then rendered with a player. */
-export default function TabPanel({ userId, item, editable = false }: TabPanelProps) {
+export default function TabPanel({
+  userId,
+  item,
+  editable = false,
+  onEditingChange,
+  onSaved,
+}: TabPanelProps) {
   const [open, setOpen] = useState(false);
   const [editing, setEditing] = useState(false);
   const tab = useTab(userId, item.id, open);
+
+  // The editor is only there once the tab has loaded: before that (or if
+  // loading fails) there's no draft to keep.
+  const editorOpen = open && editing && tab.data !== undefined;
+  useEffect(() => {
+    onEditingChange?.(editorOpen);
+  }, [editorOpen, onEditingChange]);
 
   if (!item.hasTab && !editable) return null;
 
@@ -51,7 +68,9 @@ export default function TabPanel({ userId, item, editable = false }: TabPanelPro
               Edit tab
             </button>
           )}
-          {!editing && (
+          {/* While editing, the editor's own buttons close it; if the tab
+              couldn't load, there's no editor, so this is the way out. */}
+          {(!editing || tab.isError) && (
             <button onClick={close} className="text-emerald-400 hover:underline">
               Hide tab
             </button>
@@ -68,7 +87,11 @@ export default function TabPanel({ userId, item, editable = false }: TabPanelPro
             itemId={item.id}
             initial={tab.data.tab || STARTER_TAB}
             canDelete={tab.data.tab !== ''}
-            onDone={(saved) => (saved === '' ? close() : setEditing(false))}
+            onDone={(saved) => {
+              if (saved === '') close();
+              else setEditing(false);
+              onSaved?.();
+            }}
             onCancel={() => (tab.data.tab === '' ? close() : setEditing(false))}
           />
         ) : tab.data.tab === '' ? (

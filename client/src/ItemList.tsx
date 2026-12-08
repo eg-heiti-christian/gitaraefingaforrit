@@ -1,21 +1,52 @@
-import { useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { tagKey, type ItemRequest, type ItemResponse } from '@practice/shared';
 import BpmPanel from './BpmPanel';
 import ItemForm from './ItemForm';
+import SearchBox from './SearchBox';
 import TabPanel from './TabPanel';
 import TagFilter, { hasTag, useTagFilter } from './TagFilter';
 import { useCreateItem, useDeleteItem, useItems, useUpdateItem } from './items';
+import { matchesSearch, searchItems, searchWords } from './search';
 
 export default function ItemList({ userId }: { userId: string }) {
   const items = useItems(userId);
   const createItem = useCreateItem();
   const [adding, setAdding] = useState(false);
   const { tags, active, setActive, filtered } = useTagFilter(items.data ?? []);
+  // Clears when another tab is opened: this page unmounts.
+  const [query, setQuery] = useState('');
+  const matches = searchItems(filtered, query);
 
-  // An item just saved without the filtered tag would vanish from the list,
-  // looking like the save failed, so the filter is cleared to show it.
+  // Items with an edit form or tab editor open stay listed whatever the
+  // filters, so typing a search doesn't throw away an unsaved edit or tab
+  // draft. (A BPM typed but not yet logged is still lost.)
+  const [editingIds, setEditingIds] = useState<ReadonlySet<string>>(new Set());
+  const setRowEditing = useCallback((id: string, isEditing: boolean) => {
+    setEditingIds((ids) => {
+      if (ids.has(id) === isEditing) return ids;
+      const next = new Set(ids);
+      if (isEditing) next.add(id);
+      else next.delete(id);
+      return next;
+    });
+  }, []);
+  const matchIds = new Set(matches.map((item) => item.id));
+  const shown = (items.data ?? []).filter(
+    (item) => matchIds.has(item.id) || editingIds.has(item.id),
+  );
+
+  // An item just saved that the tag filter or search would hide would vanish
+  // from the list, looking like the save failed, so the filter in its way is
+  // cleared to show it. The filters are read as they are now, not as they
+  // were when the save started.
   function keepVisible(saved: ItemResponse) {
-    if (active && !hasTag(saved, active.key)) setActive(null);
+    setActive((key) => (key !== null && !hasTag(saved, key) ? null : key));
+    setQuery((text) => (matchesSearch(saved, searchWords(text)) ? text : ''));
+  }
+
+  function clearFilters() {
+    setActive(null);
+    setQuery('');
   }
 
   function handleCreate(item: ItemRequest) {
@@ -65,7 +96,13 @@ export default function ItemList({ userId }: { userId: string }) {
       )}
       {items.data && items.data.length > 0 && (
         <>
-          <div className="mt-4">
+          <div className="mt-4 space-y-3">
+            <SearchBox
+              label="Search items"
+              placeholder="Search items…"
+              value={query}
+              onChange={setQuery}
+            />
             <TagFilter
               label="Filter items by tag"
               tags={tags}
@@ -73,14 +110,29 @@ export default function ItemList({ userId }: { userId: string }) {
               onChange={setActive}
             />
           </div>
+          {/* Only a search can leave nothing matching: every tag is on some item. */}
+          {matches.length === 0 && (
+            <p className="mt-4 text-sm text-zinc-400">
+              No items match &ldquo;{query.trim()}&rdquo;{active && <> tagged {active.name}</>}.{' '}
+              <button
+                type="button"
+                onClick={clearFilters}
+                className="text-emerald-400 hover:underline"
+              >
+                Clear {active ? 'filters' : 'search'}
+              </button>
+            </p>
+          )}
           <ul className="mt-2 divide-y divide-zinc-700">
-            {filtered.map((item) => (
+            {shown.map((item) => (
               <ItemRow
                 key={item.id}
                 userId={userId}
                 item={item}
+                outsideFilters={!matchIds.has(item.id)}
                 onTagClick={setActive}
                 onSaved={keepVisible}
+                onEditingChange={setRowEditing}
               />
             ))}
           </ul>
@@ -93,20 +145,39 @@ export default function ItemList({ userId }: { userId: string }) {
 type ItemRowProps = {
   userId: string;
   item: ItemResponse;
+  /** Listed only because it's being edited: the filters would hide it. */
+  outsideFilters: boolean;
   onTagClick: (key: string) => void;
   onSaved: (item: ItemResponse) => void;
+  onEditingChange: (id: string, editing: boolean) => void;
 };
 
-function ItemRow({ userId, item, onTagClick, onSaved }: ItemRowProps) {
+function ItemRow({
+  userId,
+  item,
+  outsideFilters,
+  onTagClick,
+  onSaved,
+  onEditingChange,
+}: ItemRowProps) {
   const updateItem = useUpdateItem(item.id);
   const deleteItem = useDeleteItem(item.id);
   const [editing, setEditing] = useState(false);
+  const [tabEditing, setTabEditing] = useState(false);
+  const busy = editing || tabEditing;
+
+  useEffect(() => {
+    if (!busy) return;
+    onEditingChange(item.id, true);
+    return () => onEditingChange(item.id, false);
+  }, [busy, item.id, onEditingChange]);
 
   function handleUpdate(values: ItemRequest) {
     updateItem.mutate(values, {
       onSuccess: (saved) => {
         setEditing(false);
-        onSaved(saved);
+        // An open tab editor keeps the row listed, so the filters can stay.
+        if (!tabEditing) onSaved(saved);
       },
     });
   }
@@ -119,6 +190,11 @@ function ItemRow({ userId, item, onTagClick, onSaved }: ItemRowProps) {
   // tab draft survives editing the item's other fields.
   return (
     <li className="py-3">
+      {outsideFilters && (
+        <p className="mb-2 text-xs text-zinc-500">
+          Doesn&apos;t match the current filters; shown while you edit it.
+        </p>
+      )}
       {editing ? (
         <ItemForm
           initial={item}
@@ -147,7 +223,16 @@ function ItemRow({ userId, item, onTagClick, onSaved }: ItemRowProps) {
         </p>
       )}
       {!editing && <BpmPanel userId={userId} item={item} />}
-      <TabPanel userId={userId} item={item} editable />
+      <TabPanel
+        userId={userId}
+        item={item}
+        editable
+        onEditingChange={setTabEditing}
+        // Likewise for a tab save while the item form is still open.
+        onSaved={() => {
+          if (!editing) onSaved(item);
+        }}
+      />
     </li>
   );
 }
