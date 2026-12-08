@@ -1,15 +1,16 @@
-import { useState } from 'react';
+import { useRef } from 'react';
 import { DAYS, MAX_ROUTINE_DAY_ITEMS, type ItemResponse } from '@practice/shared';
 import { bpmSummary } from './bpm';
 import { useItems } from './items';
 import { useRoutine, useSetRoutineDay, useTodayIndex } from './routine';
+import ItemPicker from './ItemPicker';
 import TagFilter, { hasTag, useTagFilter, type Tag } from './TagFilter';
 
 export default function RoutinePage({ userId }: { userId: string }) {
   const routine = useRoutine(userId);
   const items = useItems(userId);
   const today = useTodayIndex();
-  // Narrows what every day's "Choose an item…" picker offers.
+  // Narrows what every day's "Add an item…" picker offers.
   const { tags, active, setActive } = useTagFilter(items.data ?? []);
 
   if (routine.isPending) return <p className="mt-8 text-zinc-400">Loading…</p>;
@@ -75,15 +76,14 @@ function DayCard({
   isToday: boolean;
 }) {
   const setDay = useSetRoutineDay(userId, day);
-  const [selected, setSelected] = useState('');
   const dayName = DAYS[day];
+  const heading = useRef<HTMLHeadingElement>(null);
 
   const onDay = new Set(dayItems.map((item) => item.id));
   // Whether the day can take more items is decided before the tag filter, so
   // a filter alone never hides the form; it says why the list is empty instead.
   const addable = allItems.filter((item) => !onDay.has(item.id));
   const available = filterTag ? addable.filter((item) => hasTag(item, filterTag.key)) : addable;
-  const selectedItem = available.find((item) => item.id === selected);
   const isFull = dayItems.length >= MAX_ROUTINE_DAY_ITEMS;
 
   // Each change works on the latest cached list, found by id, so a click that
@@ -105,22 +105,26 @@ function DayCard({
     void setDay.change((items) => items.filter((item) => item.id !== id));
   }
 
-  function add(event: React.FormEvent) {
-    event.preventDefault();
-    if (!selectedItem) return;
+  function add(picked: ItemResponse) {
+    // Adding the last item that can go on this day removes the picker, so
+    // focus moves to the day's heading rather than falling to the page.
+    if (available.length === 1 || dayItems.length + 1 >= MAX_ROUTINE_DAY_ITEMS) {
+      heading.current?.focus();
+    }
     void setDay.change((items) =>
-      items.some((item) => item.id === selectedItem.id) || items.length >= MAX_ROUTINE_DAY_ITEMS
+      items.some((item) => item.id === picked.id) || items.length >= MAX_ROUTINE_DAY_ITEMS
         ? items
-        : [...items, selectedItem],
+        : [...items, picked],
     );
-    setSelected('');
   }
 
   return (
     <div
       className={`min-w-0 rounded-xl bg-zinc-800 p-3 ${isToday ? 'ring-2 ring-emerald-500' : ''}`}
     >
-      <h3 className="font-semibold">{dayName}</h3>
+      <h3 ref={heading} tabIndex={-1} className="font-semibold outline-none">
+        {dayName}
+      </h3>
 
       {dayItems.length === 0 ? (
         <p className="mt-2 text-sm text-zinc-500">Rest day</p>
@@ -164,28 +168,9 @@ function DayCard({
         <p className="mt-3 text-sm text-zinc-500">No more items tagged {filterTag.name} to add.</p>
       )}
       {available.length > 0 && !isFull && (
-        <form onSubmit={add} className="mt-3 flex gap-1 lg:flex-col">
-          <select
-            value={selectedItem ? selected : ''}
-            onChange={(event) => setSelected(event.target.value)}
-            aria-label={`Item to add on ${dayName}`}
-            className="min-w-0 flex-1 rounded-md bg-zinc-900 px-2 py-1 text-sm"
-          >
-            <option value="">Choose an item…</option>
-            {available.map((item) => (
-              <option key={item.id} value={item.id}>
-                {item.name}
-              </option>
-            ))}
-          </select>
-          <button
-            type="submit"
-            disabled={!selectedItem}
-            className="rounded-md bg-emerald-600 px-2 py-1 text-sm font-medium hover:bg-emerald-500 disabled:opacity-50"
-          >
-            Add
-          </button>
-        </form>
+        <div className="mt-3">
+          <ItemPicker label={`Item to add on ${dayName}`} items={available} onPick={add} />
+        </div>
       )}
 
       {setDay.error && (

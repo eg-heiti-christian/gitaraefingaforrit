@@ -25,4 +25,5 @@ Each milestone is built and reviewed before the next one starts.
 - [x] **8. Practice Timer** — run a timer per practice item: count down planned minutes (or count up) on today's items, and save the time practised per day
 - [x] **9. Tags** — tag practice items (e.g. "scales", "arpeggios", "sweep picking") and filter items by tag
 - [x] **10. Polish / PWA** — UX polish, installable PWA
-- [ ] **11. Deploy** — move to Postgres and deploy
+- [x] **11. Search** — search practice items: a search box that filters the items list by name, description and tags (works alongside the tag filter), and a type-to-filter item picker on the routine page in place of the plain dropdown
+- [ ] **12. Deploy** — move to Postgres and deploy
